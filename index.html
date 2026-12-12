@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Afinador cromático que corre en el navegador. El audio nunca sale de tu dispositivo." />
+    <title>Afinador por micrófono</title>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1>Afinador por micrófono</h1>
+        <p class="subtitle">Hito 1: captura de audio y forma de onda en tiempo real</p>
+      </header>
+
+      <canvas id="waveform" aria-label="Forma de onda del micrófono" role="img"></canvas>
+
+      <div class="controls">
+        <button id="toggle" type="button">Activar micrófono</button>
+        <p id="status" class="status" role="status" aria-live="polite">Micrófono apagado</p>
+      </div>
+
+      <p class="privacy">El audio se procesa solo en tu navegador y nunca sale de tu dispositivo.</p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
