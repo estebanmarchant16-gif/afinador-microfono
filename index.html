@@ -10,13 +10,26 @@
     <main class="app">
       <header>
         <h1>Afinador por micrófono</h1>
-        <p class="subtitle">Hito 1: captura de audio y forma de onda en tiempo real</p>
+        <p class="subtitle">Hito 2: detección de frecuencia por autocorrelación</p>
       </header>
+
+      <section class="readout" aria-live="off">
+        <span id="frequency" class="frequency">—</span>
+        <span class="unit">Hz</span>
+        <span id="clarity" class="clarity"></span>
+      </section>
 
       <canvas id="waveform" aria-label="Forma de onda del micrófono" role="img"></canvas>
 
       <div class="controls">
         <button id="toggle" type="button">Activar micrófono</button>
+        <div class="test-tone">
+          <button id="tone" type="button" class="secondary">Tono de prueba</button>
+          <label>
+            <input id="tone-frequency" type="number" min="40" max="1400" step="0.01" value="440" />
+            Hz
+          </label>
+        </div>
         <p id="status" class="status" role="status" aria-live="polite">Micrófono apagado</p>
       </div>
 

@@ -9,7 +9,8 @@
 /** Tamaño del buffer de análisis. 2048 alcanza para guitarra; el bajo necesitará 4096. */
 export const FFT_SIZE = 2048;
 
-export interface MicCapture {
+/** Una fuente de audio conectada a un AnalyserNode (micrófono o tono de prueba). */
+export interface AudioCapture {
   readonly context: AudioContext;
   readonly analyser: AnalyserNode;
   /** Llena `buffer` con las muestras más recientes, en el rango [-1, 1]. */
@@ -22,7 +23,7 @@ export interface MicCapture {
  * Debe llamarse desde un gesto del usuario (un clic), porque el navegador
  * no deja arrancar un AudioContext al cargar la página.
  */
-export async function startMicCapture(): Promise<MicCapture> {
+export async function startMicCapture(): Promise<AudioCapture> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Este navegador no permite acceder al micrófono (¿la página está en HTTPS?).');
   }
@@ -75,4 +76,39 @@ export function describeMicError(error: unknown): string {
     }
   }
   return error instanceof Error ? error.message : 'Error desconocido al activar el micrófono.';
+}
+
+/**
+ * Tono de prueba: un oscilador del propio Web Audio conectado al mismo
+ * AnalyserNode que usaría el micrófono. Sirve para verificar el detector
+ * con una frecuencia conocida antes de probar con un instrumento real.
+ * Se escucha a volumen bajo para que sepas que está sonando.
+ */
+export async function startTestTone(frequency: number): Promise<AudioCapture> {
+  const context = new AudioContext();
+  if (context.state === 'suspended') {
+    await context.resume();
+  }
+
+  const oscillator = new OscillatorNode(context, { type: 'sine', frequency });
+  const analyser = context.createAnalyser();
+  analyser.fftSize = FFT_SIZE;
+  const volume = new GainNode(context, { gain: 0.05 });
+
+  oscillator.connect(analyser);
+  oscillator.connect(volume).connect(context.destination);
+  oscillator.start();
+
+  return {
+    context,
+    analyser,
+    read(buffer) {
+      analyser.getFloatTimeDomainData(buffer);
+    },
+    async stop() {
+      oscillator.stop();
+      oscillator.disconnect();
+      await context.close();
+    },
+  };
 }
