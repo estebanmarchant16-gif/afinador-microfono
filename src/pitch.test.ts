@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { frequencyToNote } from './notes';
 import { detectPitch } from './pitch';
+import { median } from './stabilizer';
 
 const SAMPLE_RATES = [44100, 48000];
 const N = 2048;
@@ -73,4 +74,44 @@ describe('detectPitch + frequencyToNote', () => {
       expect(Math.abs(note.cents)).toBeLessThan(1);
     });
   }
+});
+
+describe('detectPitch con buffer de 4096 (bajo)', () => {
+  function bassTone(freq: number, sampleRate: number): Float32Array {
+    const out = new Float32Array(4096);
+    for (let i = 0; i < out.length; i++) {
+      const t = i / sampleRate;
+      out[i] = 0.3 * Math.sin(2 * Math.PI * freq * t) + 0.4 * Math.sin(4 * Math.PI * freq * t) + 0.2 * Math.sin(6 * Math.PI * freq * t);
+    }
+    return out;
+  }
+  // Mi1, La1, Re2, Sol2.
+  for (const f of [41.2, 55, 73.42, 98]) {
+    it(`${f} Hz a 48 kHz queda dentro de ±1 cent`, () => {
+      const result = detectPitch(bassTone(f, 48000), 48000, { minFrequency: 35, maxFrequency: 450 });
+      expect(result).not.toBeNull();
+      expect(Math.abs(cents(result!.frequency, f))).toBeLessThan(1);
+    });
+  }
+});
+
+describe('detectPitch con ruido de fondo', () => {
+  // Ruido blanco con relación señal/ruido de ~18 dB sobre un La2 con armónicos.
+  function noisyFrame(seed: number): Float32Array {
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32) * 2 - 1;
+    return tone(110, 44100, [0.6, 1, 0.5, 0.3]).map((v) => v + 0.1 * rand());
+  }
+
+  it('cada lectura queda dentro de ±10 cents', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const result = detectPitch(noisyFrame(seed), 44100);
+      expect(result).not.toBeNull();
+      expect(Math.abs(cents(result!.frequency, 110))).toBeLessThan(10);
+    }
+  });
+
+  it('la mediana de 15 lecturas (lo que hace el estabilizador) queda dentro de ±2 cents', () => {
+    const readings = Array.from({ length: 15 }, (_, i) => detectPitch(noisyFrame(i + 1), 44100)!.frequency);
+    expect(Math.abs(cents(median(readings), 110))).toBeLessThan(2);
+  });
 });

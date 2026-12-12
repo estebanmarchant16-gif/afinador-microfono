@@ -20,7 +20,18 @@
         </div>
         <p class="hint"><span id="hint">Esperando sonido</span></p>
         <p class="cents-readout"><span id="cents">—</span> cents</p>
+        <ol id="strings" class="strings" aria-label="Cuerdas al aire"></ol>
       </section>
+
+      <form class="settings" onsubmit="return false">
+        <label>
+          Instrumento
+          <select id="instrument"></select>
+        </label>
+        <fieldset id="smoothing" class="segmented">
+          <legend>Suavizado</legend>
+        </fieldset>
+      </form>
 
       <dl class="details">
         <div><dt>Medido</dt><dd><span id="frequency">—</span> Hz</dd></div>
