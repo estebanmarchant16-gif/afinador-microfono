@@ -92,28 +92,58 @@ button:disabled {
 
 .readout {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
   font-variant-numeric: tabular-nums;
 }
 
-.frequency {
-  font-size: clamp(2.5rem, 9vw, 4.5rem);
-  font-weight: 700;
-  line-height: 1;
-  min-width: 5ch;
-  text-align: right;
+.note {
+  display: flex;
+  align-items: baseline;
+  min-width: 8ch;
 }
 
-.unit {
-  font-size: 1.5rem;
+.note-name {
+  font-size: clamp(3.5rem, 12vw, 6rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.note-octave {
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-weight: 600;
   color: #9ca3af;
 }
 
-.clarity {
-  margin-left: auto;
+.note-en {
+  margin-left: 0.75rem;
+  font-size: 1rem;
   color: #6b7280;
-  font-size: 0.875rem;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(8rem, auto));
+  gap: 0.5rem 2rem;
+  margin: 0;
+}
+
+.details dt {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+}
+
+.details dd {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+#cents {
+  font-weight: 700;
 }
 
 button.secondary {

@@ -10,13 +10,20 @@
     <main class="app">
       <header>
         <h1>Afinador por micrófono</h1>
-        <p class="subtitle">Hito 2: detección de frecuencia por autocorrelación</p>
+        <p class="subtitle">Hito 3: nota, octava y desviación en cents</p>
       </header>
 
       <section class="readout" aria-live="off">
-        <span id="frequency" class="frequency">—</span>
-        <span class="unit">Hz</span>
-        <span id="clarity" class="clarity"></span>
+        <div class="note">
+          <span id="note-name" class="note-name">—</span><span id="note-octave" class="note-octave"></span>
+          <span id="note-en" class="note-en"></span>
+        </div>
+        <dl class="details">
+          <div><dt>Desviación</dt><dd><span id="cents">—</span> cents</dd></div>
+          <div><dt>Medido</dt><dd><span id="frequency">—</span> Hz</dd></div>
+          <div><dt>Objetivo</dt><dd><span id="target">—</span> Hz</dd></div>
+          <div><dt>Claridad</dt><dd id="clarity">—</dd></div>
+        </dl>
       </section>
 
       <canvas id="waveform" aria-label="Forma de onda del micrófono" role="img"></canvas>

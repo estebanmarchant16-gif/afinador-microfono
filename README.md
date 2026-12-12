@@ -2,9 +2,9 @@
 
 Afinador cromático de instrumentos que corre en el navegador, con detección de tono en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
 
-> 🚧 En desarrollo. Estado actual: **Hito 2, detección de frecuencia por autocorrelación**.
+> 🚧 En desarrollo. Estado actual: **Hito 3, nota, octava y desviación en cents**.
 
-![Frecuencia y forma de onda en vivo](docs/captura.png)
+![Nota, cents y forma de onda en vivo](docs/captura.png)
 
 ## Cómo correrlo
 
@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **Activar micrófono** y acepta el permiso. Silba o toca una nota y verás la forma de onda y la frecuencia en Hz (también se imprime en la consola del navegador).
+Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **Activar micrófono** y acepta el permiso. Silba o toca una nota y verás la nota más cercana (en notación latina y anglosajona, p. ej. **La4 / A4**), cuántos cents está desafinada, la frecuencia medida y la frecuencia objetivo. El resumen también se imprime en la consola del navegador.
 
 Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la frecuencia que escribas con un oscilador de Web Audio, la pasa por el mismo detector y la reproduce a volumen bajo.
 
@@ -23,7 +23,7 @@ Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la f
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo con recarga en caliente |
 | `npm run build` | Revisa tipos y genera el sitio estático en `dist/` |
-| `npm test` | Corre los tests del detector de frecuencia |
+| `npm test` | Corre los tests del detector y de la conversión a notas |
 | `npm run preview` | Sirve el build de `dist/` para probarlo |
 
 ## Cómo funciona (hasta ahora)
@@ -31,7 +31,7 @@ Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la f
 ```
 Micrófono ─▶ getUserMedia ─▶ MediaStreamAudioSourceNode ─┐
                                                          ├─▶ AnalyserNode ─▶ 2048 muestras ─┬─▶ Canvas (forma de onda)
-Tono de prueba ─▶ OscillatorNode ────────────────────────┘                                  └─▶ Autocorrelación ─▶ Hz
+Tono de prueba ─▶ OscillatorNode ────────────────────────┘                                  └─▶ Autocorrelación ─▶ Hz ─▶ Nota + cents
 ```
 
 ### Por qué autocorrelación y no FFT
@@ -56,6 +56,24 @@ Los tests (`src/pitch.test.ts`) generan tonos conocidos y exigen un error menor 
 
 Con un buffer de 2048 muestras, la nota más grave detectable es de unos 43 Hz a 44,1 kHz (47 Hz a 48 kHz): caben las cuerdas de guitarra, pero el Mi grave del bajo (41 Hz) necesitará un buffer más grande.
 
+### De frecuencia a nota
+
+Con La4 = 440 Hz como referencia, la distancia en semitonos es:
+
+```
+n = 12 · log2(f / 440)
+```
+
+Se redondea `n` para obtener la nota más cercana. Sumándole 69 queda su número MIDI, el nombre sale del índice módulo 12 (`Do, Do#, Re, …, Si`) y la octava de la división entera (`midi / 12 - 1`), así que Do4 es el Do central y La4 = 440 Hz. La desviación respecto a esa nota es:
+
+```
+cents = 1200 · log2(f_medida / f_nota)
+```
+
+Un semitono son 100 cents, por lo que la desviación siempre queda entre -50 y +50; positivo significa que la nota está alta. Un afinador se considera afinado dentro de ±5 cents. La referencia de 440 Hz es un parámetro, listo para afinaciones como La = 442 Hz.
+
+Los tests de `src/notes.test.ts` revisan las cuerdas de guitarra al aire, sostenidos, el paso de Si a Do (cambio de octava), desviaciones conocidas y el salto a la nota vecina pasado el medio semitono. Además, `src/pitch.test.ts` pasa por toda la cadena tonos con armónicos de las seis cuerdas, que deben leerse como la nota correcta con menos de 1 cent de error.
+
 ### Detalles de la captura
 
 - **El `AudioContext` se crea al hacer clic.** Los navegadores no dejan arrancar audio al cargar la página, así que todo parte del botón.
@@ -70,6 +88,8 @@ src/
 ├── audio.ts     # micrófono, tono de prueba y cadena de Web Audio
 ├── pitch.ts     # detector de frecuencia por autocorrelación
 ├── pitch.test.ts
+├── notes.ts     # frecuencia a nota, octava y cents
+├── notes.test.ts
 ├── waveform.ts  # dibujo de la forma de onda en el canvas
 ├── main.ts      # botón, estado y bucle de animación
 └── style.css
@@ -79,7 +99,7 @@ src/
 
 - [x] **Hito 1:** capturar el micrófono y dibujar la forma de onda
 - [x] **Hito 2:** detectar la frecuencia con autocorrelación
-- [ ] **Hito 3:** convertir frecuencia a nota, octava y cents
+- [x] **Hito 3:** convertir frecuencia a nota, octava y cents
 - [ ] **Hito 4:** interfaz del afinador con aguja
 - [ ] **Hito 5:** robustez con instrumentos reales (compuerta de ruido, suavizado, presets)
 - [ ] **Hito 6 (opcional):** reconocimiento de acordes
