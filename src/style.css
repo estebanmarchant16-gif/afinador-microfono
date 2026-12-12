@@ -280,3 +280,121 @@ button.secondary:hover:not(:disabled) {
   background: #11151c;
   color: #e5e7eb;
 }
+
+/* Lectura retenida: la señal se perdió hace un instante. */
+.tuner.held .note-name,
+.tuner.held .gauge-needle {
+  opacity: 0.55;
+}
+
+.strings {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.strings li {
+  min-width: 2.75rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #374151;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: #9ca3af;
+  transition: background 150ms, color 150ms, border-color 150ms;
+}
+
+.strings li.active {
+  border-color: var(--level-color);
+  background: color-mix(in srgb, var(--level-color) 18%, transparent);
+  color: #f9fafb;
+  font-weight: 600;
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: end;
+  justify-content: center;
+}
+
+.settings > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+}
+
+.settings select {
+  font: inherit;
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #374151;
+  background: #11151c;
+  color: #e5e7eb;
+}
+
+.segmented {
+  display: flex;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.segmented legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+}
+
+.segmented label {
+  position: relative;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #374151;
+  color: #9ca3af;
+  cursor: pointer;
+}
+
+.segmented label + label {
+  border-left: none;
+}
+
+.segmented label:first-of-type {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.segmented label:last-of-type {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segmented label:has(input:checked) {
+  background: #1f2937;
+  color: #f9fafb;
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 3px solid #93c5fd;
+  outline-offset: -3px;
+}

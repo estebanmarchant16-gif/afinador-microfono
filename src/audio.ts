@@ -6,7 +6,7 @@
  * retroalimentación: solo lo usamos para leer las muestras.
  */
 
-/** Tamaño del buffer de análisis. 2048 alcanza para guitarra; el bajo necesitará 4096. */
+/** Tamaño del buffer por defecto. 2048 alcanza para guitarra; el bajo necesita 4096 (ver instruments.ts). */
 export const FFT_SIZE = 2048;
 
 /** Una fuente de audio conectada a un AnalyserNode (micrófono o tono de prueba). */
@@ -23,7 +23,7 @@ export interface AudioCapture {
  * Debe llamarse desde un gesto del usuario (un clic), porque el navegador
  * no deja arrancar un AudioContext al cargar la página.
  */
-export async function startMicCapture(): Promise<AudioCapture> {
+export async function startMicCapture(fftSize = FFT_SIZE): Promise<AudioCapture> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Este navegador no permite acceder al micrófono (¿la página está en HTTPS?).');
   }
@@ -46,7 +46,7 @@ export async function startMicCapture(): Promise<AudioCapture> {
 
   const source = context.createMediaStreamSource(stream);
   const analyser = context.createAnalyser();
-  analyser.fftSize = FFT_SIZE;
+  analyser.fftSize = fftSize;
   source.connect(analyser);
 
   return {
@@ -84,7 +84,7 @@ export function describeMicError(error: unknown): string {
  * con una frecuencia conocida antes de probar con un instrumento real.
  * Se escucha a volumen bajo para que sepas que está sonando.
  */
-export async function startTestTone(frequency: number): Promise<AudioCapture> {
+export async function startTestTone(frequency: number, fftSize = FFT_SIZE): Promise<AudioCapture> {
   const context = new AudioContext();
   if (context.state === 'suspended') {
     await context.resume();
@@ -92,7 +92,7 @@ export async function startTestTone(frequency: number): Promise<AudioCapture> {
 
   const oscillator = new OscillatorNode(context, { type: 'sine', frequency });
   const analyser = context.createAnalyser();
-  analyser.fftSize = FFT_SIZE;
+  analyser.fftSize = fftSize;
   const volume = new GainNode(context, { gain: 0.05 });
 
   oscillator.connect(analyser);

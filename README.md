@@ -2,9 +2,9 @@
 
 Afinador cromático de instrumentos que corre en el navegador, con detección de tono en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
 
-> 🚧 En desarrollo. Estado actual: **Hito 4, interfaz del afinador con aguja**.
+> 🚧 En desarrollo. Estado actual: **Hito 5, listo para instrumentos reales** (presets, estabilización y suavizado configurable).
 
-![Afinador con aguja indicando La4 a -20 cents](docs/captura.png)
+![Afinador en modo guitarra indicando La2 a -32 cents](docs/captura.png)
 
 ## Cómo correrlo
 
@@ -17,13 +17,15 @@ npm run dev
 
 Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **Activar micrófono** y acepta el permiso. Toca o silba una nota. Verás la nota más cercana en grande (p. ej. **La4**) y una aguja que marca cuántos cents está desafinada, de -50 a +50. La aguja y la nota se ponen **verdes** dentro de ±5 cents, **amarillas** hasta ±15 y **rojas** más allá, y un texto te dice si tienes que subir o bajar. Debajo están la frecuencia medida, la frecuencia objetivo, la notación inglesa (A4) y la claridad de la señal. El resumen también se imprime en la consola del navegador.
 
+Elige tu **instrumento** para ver sus cuerdas al aire (se resalta la que estás tocando) y ajusta el **suavizado**: *Rápido* responde al instante, *Estable* deja la aguja quieta pero tarda un poco más. Los ajustes se recuerdan en el navegador.
+
 Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la frecuencia que escribas con un oscilador de Web Audio, la pasa por el mismo detector y la reproduce a volumen bajo.
 
 | Comando | Qué hace |
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo con recarga en caliente |
 | `npm run build` | Revisa tipos y genera el sitio estático en `dist/` |
-| `npm test` | Corre los tests del detector, la conversión a notas y el medidor |
+| `npm test` | Corre los tests (detector, notas, medidor, estabilizador y presets) |
 | `npm run preview` | Sirve el build de `dist/` para probarlo |
 
 ## Cómo funciona (hasta ahora)
@@ -31,7 +33,7 @@ Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la f
 ```
 Micrófono ─▶ getUserMedia ─▶ MediaStreamAudioSourceNode ─┐
                                                          ├─▶ AnalyserNode ─▶ 2048 muestras ─┬─▶ Canvas (forma de onda)
-Tono de prueba ─▶ OscillatorNode ────────────────────────┘                                  └─▶ Autocorrelación ─▶ Hz ─▶ Nota + cents ─▶ Aguja
+Tono de prueba ─▶ OscillatorNode ────────────────────────┘                                  └─▶ Autocorrelación ─▶ Estabilizador ─▶ Nota + cents ─▶ Aguja
 ```
 
 ### Por qué autocorrelación y no FFT
@@ -54,7 +56,7 @@ Los tests (`src/pitch.test.ts`) generan tonos conocidos y exigen un error menor 
 - Tonos con armónicos donde el segundo armónico es más fuerte que la fundamental (el caso típico de error de octava): la nota no salta de octava.
 - Silencio y ruido blanco devuelven "sin señal" en vez de un número inventado.
 
-Con un buffer de 2048 muestras, la nota más grave detectable es de unos 43 Hz a 44,1 kHz (47 Hz a 48 kHz): caben las cuerdas de guitarra, pero el Mi grave del bajo (41 Hz) necesitará un buffer más grande.
+Con un buffer de 2048 muestras, la nota más grave detectable es de unos 43 Hz a 44,1 kHz (47 Hz a 48 kHz): caben las cuerdas de guitarra, pero el Mi grave del bajo (41 Hz) necesita el buffer de 4096 que usan los presets de bajo y cromático.
 
 ### De frecuencia a nota
 
@@ -81,6 +83,30 @@ Los tests de `src/notes.test.ts` revisan las cuerdas de guitarra al aire, sosten
 - **Colores y texto de estado** (`src/tuning.ts`): verde/"Afinado" dentro de ±5 cents, amarillo hasta ±15 y rojo más allá, con "Bajo: sube" o "Alto: baja" según el signo. Esta lógica no toca el DOM y tiene sus propios tests.
 - Sin señal, la aguja vuelve al centro atenuada y la nota muestra "—".
 
+### Instrumentos reales
+
+Un tono generado es fácil; una cuerda real tiene armónicos, un ataque caótico y ruido de fondo. Este hito ataca eso:
+
+- **Estabilizador** (`src/stabilizer.ts`): cada lectura del detector pasa por un **filtro de mediana** sobre las últimas N lecturas. Un salto de octava suelto (un 220 Hz entre varios 110 Hz) nunca llega a la pantalla. Si la lectura nueva se aleja más de 80 cents durante la mitad de la ventana, se asume un cambio de nota real y el historial se reinicia para responder rápido.
+- **Ataque ignorado**: los primeros 80 ms desde que aparece la señal se descartan, porque el golpe de la púa no tiene una altura definida.
+- **Retención**: si la señal se pierde un instante, la última nota se mantiene atenuada durante 400 ms en vez de parpadear a "—".
+- **Suavizado configurable**: ventana de mediana de 3, 7 o 15 lecturas. Mucho filtrado da una aguja estable pero perezosa; poco, una aguja nerviosa. Lo mejor depende del instrumento y de quien toca, así que se elige en pantalla.
+- **Presets por instrumento** (`src/instruments.ts`):
+
+  | Instrumento | Cuerdas | Rango buscado | Buffer |
+  | --- | --- | --- | --- |
+  | Cromático | — | 40 – 1400 Hz | 4096 |
+  | Guitarra | Mi2 La2 Re3 Sol3 Si3 Mi4 | 70 – 1400 Hz | 2048 |
+  | Bajo | Mi1 La1 Re2 Sol2 | 35 – 450 Hz | 4096 |
+  | Ukelele | Sol4 Do4 Mi4 La4 | 220 – 1400 Hz | 2048 |
+  | Violín | Sol3 Re4 La4 Mi5 | 180 – 1400 Hz | 2048 |
+
+  Acotar el rango descarta frecuencias imposibles para el instrumento y reduce el cálculo. El buffer de 4096 permite que quepan dos períodos del Mi grave del bajo (41 Hz); un test verifica que cada preset cumpla esa condición a 48 kHz.
+
+**Costo:** en un computador de escritorio una detección toma ~1,5 ms con 2048 muestras y ~4,7 ms con 4096, dentro de los 16 ms que dura un frame a 60 fps.
+
+**Con ruido de fondo:** con ruido blanco a ~18 dB de relación señal/ruido, cada lectura aislada queda dentro de ±10 cents, y la mediana de 15 lecturas (el modo *Estable*) dentro de ±2 cents. Ambos casos están cubiertos por tests.
+
 ### Detalles de la captura
 
 - **El `AudioContext` se crea al hacer clic.** Los navegadores no dejan arrancar audio al cargar la página, así que todo parte del botón.
@@ -100,6 +126,10 @@ src/
 ├── tuning.ts    # cents a ángulo, colores y estado (sin DOM)
 ├── tuning.test.ts
 ├── gauge.ts     # medidor SVG con aguja animada
+├── stabilizer.ts # mediana, ataque y retención de lecturas
+├── stabilizer.test.ts
+├── instruments.ts # presets de guitarra, bajo, ukelele y violín
+├── instruments.test.ts
 ├── waveform.ts  # dibujo de la forma de onda en el canvas
 ├── main.ts      # botón, estado y bucle de animación
 └── style.css
@@ -111,7 +141,7 @@ src/
 - [x] **Hito 2:** detectar la frecuencia con autocorrelación
 - [x] **Hito 3:** convertir frecuencia a nota, octava y cents
 - [x] **Hito 4:** interfaz del afinador con aguja
-- [ ] **Hito 5:** robustez con instrumentos reales (compuerta de ruido, suavizado, presets)
+- [x] **Hito 5:** robustez con instrumentos reales (compuerta de ruido, suavizado, presets)
 - [ ] **Hito 6 (opcional):** reconocimiento de acordes
 
 ## Privacidad
