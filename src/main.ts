@@ -1,6 +1,7 @@
 import './style.css';
 import { describeMicError, startMicCapture, startTestTone, type AudioCapture } from './audio';
-import { detectPitch } from './pitch';
+import { formatCents, frequencyToNote } from './notes';
+import { detectPitch, type PitchResult } from './pitch';
 import { drawWaveform, fitCanvasToDisplay } from './waveform';
 
 function $<T extends Element>(selector: string): T {
@@ -15,7 +16,12 @@ const toneButton = $<HTMLButtonElement>('#tone');
 const toneInput = $<HTMLInputElement>('#tone-frequency');
 const statusEl = $<HTMLParagraphElement>('#status');
 const frequencyEl = $<HTMLSpanElement>('#frequency');
-const clarityEl = $<HTMLSpanElement>('#clarity');
+const clarityEl = $<HTMLElement>('#clarity');
+const noteNameEl = $<HTMLSpanElement>('#note-name');
+const noteOctaveEl = $<HTMLSpanElement>('#note-octave');
+const noteEnEl = $<HTMLSpanElement>('#note-en');
+const centsEl = $<HTMLSpanElement>('#cents');
+const targetEl = $<HTMLSpanElement>('#target');
 
 const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
@@ -35,9 +41,24 @@ function setStatus(text: string, isError = false): void {
   statusEl.classList.toggle('error', isError);
 }
 
-function showPitch(frequency: number | null, clarity = 0): void {
-  frequencyEl.textContent = frequency === null ? '—' : frequency.toFixed(1);
-  clarityEl.textContent = frequency === null ? 'sin señal clara' : `claridad ${(clarity * 100).toFixed(0)} %`;
+function showPitch(pitch: PitchResult | null): string {
+  const note = pitch ? frequencyToNote(pitch.frequency) : null;
+  if (!pitch || !note) {
+    noteNameEl.textContent = '—';
+    noteOctaveEl.textContent = noteEnEl.textContent = '';
+    centsEl.textContent = frequencyEl.textContent = targetEl.textContent = clarityEl.textContent = '—';
+    return 'sin señal';
+  }
+
+  const cents = formatCents(note.cents);
+  noteNameEl.textContent = note.name;
+  noteOctaveEl.textContent = String(note.octave);
+  noteEnEl.textContent = `${note.nameEn}${note.octave}`;
+  centsEl.textContent = cents;
+  frequencyEl.textContent = pitch.frequency.toFixed(1);
+  targetEl.textContent = note.targetFrequency.toFixed(1);
+  clarityEl.textContent = `${(pitch.clarity * 100).toFixed(0)} %`;
+  return `${note.name}${note.octave} ${cents} cents · ${pitch.frequency.toFixed(2)} Hz`;
 }
 
 function render(now: number): void {
@@ -46,11 +67,11 @@ function render(now: number): void {
   if (capture && samples) {
     capture.read(samples);
     const pitch = detectPitch(samples, capture.context.sampleRate);
-    showPitch(pitch?.frequency ?? null, pitch?.clarity);
+    const summary = showPitch(pitch);
 
     if (now - lastLog >= LOG_INTERVAL) {
       lastLog = now;
-      console.log(pitch ? `${pitch.frequency.toFixed(2)} Hz (claridad ${pitch.clarity.toFixed(2)})` : 'sin señal');
+      console.log(summary);
     }
   }
 
@@ -69,7 +90,6 @@ async function stop(): Promise<void> {
   source = null;
   samples = null;
   showPitch(null);
-  clarityEl.textContent = '';
   updateButtons();
   setStatus('Detenido');
   await current?.stop();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { frequencyToNote } from './notes';
 import { detectPitch } from './pitch';
 
 const SAMPLE_RATES = [44100, 48000];
@@ -57,4 +58,19 @@ describe('detectPitch sin señal útil', () => {
     const noise = Float32Array.from({ length: N }, () => 0.3 * rand());
     expect(detectPitch(noise, 44100)).toBeNull();
   });
+});
+
+describe('detectPitch + frequencyToNote', () => {
+  // Cuerdas de guitarra al aire: el detector y la conversión deben dar la nota exacta.
+  const strings: Array<[number, string]> = [
+    [82.41, 'Mi2'], [110, 'La2'], [146.83, 'Re3'], [196, 'Sol3'], [246.94, 'Si3'], [329.63, 'Mi4'],
+  ];
+  for (const [f, expected] of strings) {
+    it(`${f} Hz se lee como ${expected} con menos de 1 cent`, () => {
+      const pitch = detectPitch(tone(f, 48000, [0.6, 1, 0.5, 0.3]), 48000)!;
+      const note = frequencyToNote(pitch.frequency)!;
+      expect(`${note.name}${note.octave}`).toBe(expected);
+      expect(Math.abs(note.cents)).toBeLessThan(1);
+    });
+  }
 });
