@@ -1,7 +1,9 @@
 import './style.css';
 import { describeMicError, startMicCapture, startTestTone, type AudioCapture } from './audio';
 import { formatCents, frequencyToNote } from './notes';
+import { Gauge } from './gauge';
 import { detectPitch, type PitchResult } from './pitch';
+import { tuningState } from './tuning';
 import { drawWaveform, fitCanvasToDisplay } from './waveform';
 
 function $<T extends Element>(selector: string): T {
@@ -22,6 +24,9 @@ const noteOctaveEl = $<HTMLSpanElement>('#note-octave');
 const noteEnEl = $<HTMLSpanElement>('#note-en');
 const centsEl = $<HTMLSpanElement>('#cents');
 const targetEl = $<HTMLSpanElement>('#target');
+const tunerEl = $<HTMLElement>('#tuner');
+const hintEl = $<HTMLSpanElement>('#hint');
+const gauge = new Gauge($<HTMLElement>('#gauge'));
 
 const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
@@ -45,8 +50,11 @@ function showPitch(pitch: PitchResult | null): string {
   const note = pitch ? frequencyToNote(pitch.frequency) : null;
   if (!pitch || !note) {
     noteNameEl.textContent = '—';
-    noteOctaveEl.textContent = noteEnEl.textContent = '';
-    centsEl.textContent = frequencyEl.textContent = targetEl.textContent = clarityEl.textContent = '—';
+    noteOctaveEl.textContent = '';
+    centsEl.textContent = frequencyEl.textContent = targetEl.textContent = clarityEl.textContent = noteEnEl.textContent = '—';
+    hintEl.textContent = capture ? 'Sin señal clara' : 'Esperando sonido';
+    tunerEl.dataset.level = 'idle';
+    gauge.set(null);
     return 'sin señal';
   }
 
@@ -55,6 +63,10 @@ function showPitch(pitch: PitchResult | null): string {
   noteOctaveEl.textContent = String(note.octave);
   noteEnEl.textContent = `${note.nameEn}${note.octave}`;
   centsEl.textContent = cents;
+  const state = tuningState(note.cents);
+  hintEl.textContent = state.hint;
+  tunerEl.dataset.level = state.level;
+  gauge.set(note.cents);
   frequencyEl.textContent = pitch.frequency.toFixed(1);
   targetEl.textContent = note.targetFrequency.toFixed(1);
   clarityEl.textContent = `${(pitch.clarity * 100).toFixed(0)} %`;
@@ -75,6 +87,7 @@ function render(now: number): void {
     }
   }
 
+  gauge.update(now);
   drawWaveform(ctx!, samples);
   requestAnimationFrame(render);
 }
