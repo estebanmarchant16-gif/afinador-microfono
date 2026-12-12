@@ -2,7 +2,9 @@
 
 Afinador cromático de instrumentos que corre en el navegador, con detección de tono en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
 
-> 🚧 En desarrollo. Estado actual: **Hito 5, listo para instrumentos reales** (presets, estabilización y suavizado configurable).
+**[▶ Probar la demo](https://estebanmarchant16-gif.github.io/afinador-microfono/)**: pide permiso de micrófono, y el audio nunca sale de tu navegador.
+
+[![Tests y despliegue](https://github.com/estebanmarchant16-gif/afinador-microfono/actions/workflows/deploy.yml/badge.svg)](https://github.com/estebanmarchant16-gif/afinador-microfono/actions/workflows/deploy.yml)
 
 ![Afinador en modo guitarra indicando La2 a -32 cents](docs/captura.png)
 
@@ -143,6 +145,15 @@ src/
 - [x] **Hito 4:** interfaz del afinador con aguja
 - [x] **Hito 5:** robustez con instrumentos reales (compuerta de ruido, suavizado, presets)
 - [ ] **Hito 6 (opcional):** reconocimiento de acordes
+
+## Despliegue
+
+El sitio se publica en **GitHub Pages** con GitHub Actions (`.github/workflows/deploy.yml`):
+
+- En cada pull request se corren el chequeo de tipos, los tests y el build.
+- En cada push a `main`, además, se sube `dist/` y se publica en `https://estebanmarchant16-gif.github.io/afinador-microfono/`.
+
+Vite usa `base: './'` (rutas relativas), así que el mismo build funciona en la subruta de GitHub Pages, en Vercel o en cualquier hosting estático. Pages incluye HTTPS, que `getUserMedia` exige.
 
 ## Privacidad
 
