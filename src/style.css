@@ -36,7 +36,7 @@ h1 {
 
 #waveform {
   width: 100%;
-  height: clamp(10rem, 35vh, 18rem);
+  height: clamp(6rem, 18vh, 9rem);
   border-radius: 0.75rem;
   border: 1px solid #232a36;
   display: block;
@@ -90,60 +90,162 @@ button:disabled {
   color: #6b7280;
 }
 
-.readout {
+.tuner {
+  --level-color: #6b7280;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  flex-wrap: wrap;
+  gap: 0.25rem;
   font-variant-numeric: tabular-nums;
+}
+
+.tuner[data-level='in-tune'] {
+  --level-color: #4ade80;
+}
+
+.tuner[data-level='close'] {
+  --level-color: #facc15;
+}
+
+.tuner[data-level='off'] {
+  --level-color: #f87171;
+}
+
+.gauge-wrap {
+  position: relative;
+  width: min(100%, 26rem);
+}
+
+.gauge {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gauge-track {
+  fill: none;
+  stroke: #232a36;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.gauge-zone {
+  fill: none;
+  stroke: #4ade80;
+  stroke-width: 10;
+  opacity: 0.35;
+  transition: opacity 150ms;
+}
+
+.tuner[data-level='in-tune'] .gauge-zone {
+  opacity: 1;
+}
+
+.gauge-tick {
+  stroke: #4b5563;
+  stroke-width: 1.5;
+}
+
+.gauge-tick.major {
+  stroke: #9ca3af;
+  stroke-width: 2.5;
+}
+
+.gauge-label {
+  fill: #6b7280;
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.gauge-label.sign {
+  font-size: 16px;
+}
+
+.gauge-needle line {
+  stroke: var(--level-color);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  transition: stroke 150ms;
+}
+
+.gauge-needle circle {
+  fill: var(--level-color);
+  transition: fill 150ms;
+}
+
+.tuner[data-level='idle'] .gauge-needle {
+  opacity: 0.4;
 }
 
 .note {
   display: flex;
   align-items: baseline;
-  min-width: 8ch;
+  margin-top: 0.5rem;
 }
 
 .note-name {
-  font-size: clamp(3.5rem, 12vw, 6rem);
+  font-size: clamp(3.5rem, 13vw, 5.5rem);
   font-weight: 700;
   line-height: 1;
+  color: var(--level-color);
+  transition: color 150ms;
+}
+
+.tuner[data-level='idle'] .note-name {
+  color: #4b5563;
 }
 
 .note-octave {
-  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-size: clamp(1.25rem, 4.5vw, 1.75rem);
   font-weight: 600;
   color: #9ca3af;
 }
 
-.note-en {
-  margin-left: 0.75rem;
-  font-size: 1rem;
+.hint {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--level-color);
+}
+
+.tuner[data-level='idle'] .hint {
   color: #6b7280;
+  font-weight: 400;
+}
+
+.cents-readout {
+  margin: 0;
+  color: #9ca3af;
+}
+
+#cents {
+  font-weight: 700;
+  color: #e5e7eb;
 }
 
 .details {
   display: grid;
-  grid-template-columns: repeat(2, minmax(8rem, auto));
-  gap: 0.5rem 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem 1.5rem;
   margin: 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid #232a36;
+  border-radius: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .details dt {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #6b7280;
 }
 
 .details dd {
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-#cents {
-  font-weight: 700;
+  margin: 0.15rem 0 0;
+  font-size: 1rem;
 }
 
 button.secondary {

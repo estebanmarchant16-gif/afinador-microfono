@@ -2,9 +2,9 @@
 
 Afinador cromático de instrumentos que corre en el navegador, con detección de tono en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
 
-> 🚧 En desarrollo. Estado actual: **Hito 3, nota, octava y desviación en cents**.
+> 🚧 En desarrollo. Estado actual: **Hito 4, interfaz del afinador con aguja**.
 
-![Nota, cents y forma de onda en vivo](docs/captura.png)
+![Afinador con aguja indicando La4 a -20 cents](docs/captura.png)
 
 ## Cómo correrlo
 
@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **Activar micrófono** y acepta el permiso. Silba o toca una nota y verás la nota más cercana (en notación latina y anglosajona, p. ej. **La4 / A4**), cuántos cents está desafinada, la frecuencia medida y la frecuencia objetivo. El resumen también se imprime en la consola del navegador.
+Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **Activar micrófono** y acepta el permiso. Toca o silba una nota. Verás la nota más cercana en grande (p. ej. **La4**) y una aguja que marca cuántos cents está desafinada, de -50 a +50. La aguja y la nota se ponen **verdes** dentro de ±5 cents, **amarillas** hasta ±15 y **rojas** más allá, y un texto te dice si tienes que subir o bajar. Debajo están la frecuencia medida, la frecuencia objetivo, la notación inglesa (A4) y la claridad de la señal. El resumen también se imprime en la consola del navegador.
 
 Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la frecuencia que escribas con un oscilador de Web Audio, la pasa por el mismo detector y la reproduce a volumen bajo.
 
@@ -23,7 +23,7 @@ Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la f
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo con recarga en caliente |
 | `npm run build` | Revisa tipos y genera el sitio estático en `dist/` |
-| `npm test` | Corre los tests del detector y de la conversión a notas |
+| `npm test` | Corre los tests del detector, la conversión a notas y el medidor |
 | `npm run preview` | Sirve el build de `dist/` para probarlo |
 
 ## Cómo funciona (hasta ahora)
@@ -31,7 +31,7 @@ Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la f
 ```
 Micrófono ─▶ getUserMedia ─▶ MediaStreamAudioSourceNode ─┐
                                                          ├─▶ AnalyserNode ─▶ 2048 muestras ─┬─▶ Canvas (forma de onda)
-Tono de prueba ─▶ OscillatorNode ────────────────────────┘                                  └─▶ Autocorrelación ─▶ Hz ─▶ Nota + cents
+Tono de prueba ─▶ OscillatorNode ────────────────────────┘                                  └─▶ Autocorrelación ─▶ Hz ─▶ Nota + cents ─▶ Aguja
 ```
 
 ### Por qué autocorrelación y no FFT
@@ -74,6 +74,13 @@ Un semitono son 100 cents, por lo que la desviación siempre queda entre -50 y +
 
 Los tests de `src/notes.test.ts` revisan las cuerdas de guitarra al aire, sostenidos, el paso de Si a Do (cambio de octava), desviaciones conocidas y el salto a la nota vecina pasado el medio semitono. Además, `src/pitch.test.ts` pasa por toda la cadena tonos con armónicos de las seis cuerdas, que deben leerse como la nota correcta con menos de 1 cent de error.
 
+### La interfaz
+
+- **Medidor en SVG** (`src/gauge.ts`): un arco de -50 a +50 cents con marcas cada 10, una zona verde de ±5 cents y los símbolos ♭ y ♯ a cada lado. Al ser vectorial se ve nítido en cualquier pantalla.
+- **Aguja animada**: no salta de una lectura a la siguiente. Avanza hacia el valor nuevo con un suavizado exponencial que depende del tiempo transcurrido y no de los FPS, así se mueve igual en una pantalla de 60 Hz que en una de 120 Hz. Este suavizado es solo visual; el de la medición viene en el Hito 5.
+- **Colores y texto de estado** (`src/tuning.ts`): verde/"Afinado" dentro de ±5 cents, amarillo hasta ±15 y rojo más allá, con "Bajo: sube" o "Alto: baja" según el signo. Esta lógica no toca el DOM y tiene sus propios tests.
+- Sin señal, la aguja vuelve al centro atenuada y la nota muestra "—".
+
 ### Detalles de la captura
 
 - **El `AudioContext` se crea al hacer clic.** Los navegadores no dejan arrancar audio al cargar la página, así que todo parte del botón.
@@ -90,6 +97,9 @@ src/
 ├── pitch.test.ts
 ├── notes.ts     # frecuencia a nota, octava y cents
 ├── notes.test.ts
+├── tuning.ts    # cents a ángulo, colores y estado (sin DOM)
+├── tuning.test.ts
+├── gauge.ts     # medidor SVG con aguja animada
 ├── waveform.ts  # dibujo de la forma de onda en el canvas
 ├── main.ts      # botón, estado y bucle de animación
 └── style.css
@@ -100,7 +110,7 @@ src/
 - [x] **Hito 1:** capturar el micrófono y dibujar la forma de onda
 - [x] **Hito 2:** detectar la frecuencia con autocorrelación
 - [x] **Hito 3:** convertir frecuencia a nota, octava y cents
-- [ ] **Hito 4:** interfaz del afinador con aguja
+- [x] **Hito 4:** interfaz del afinador con aguja
 - [ ] **Hito 5:** robustez con instrumentos reales (compuerta de ruido, suavizado, presets)
 - [ ] **Hito 6 (opcional):** reconocimiento de acordes
 

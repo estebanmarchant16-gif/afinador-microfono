@@ -10,21 +10,24 @@
     <main class="app">
       <header>
         <h1>Afinador por micrófono</h1>
-        <p class="subtitle">Hito 3: nota, octava y desviación en cents</p>
+        <p class="subtitle">Afinador cromático en el navegador</p>
       </header>
 
-      <section class="readout" aria-live="off">
-        <div class="note">
+      <section id="tuner" class="tuner" data-level="idle">
+        <div id="gauge" class="gauge-wrap"></div>
+        <div class="note" aria-live="off">
           <span id="note-name" class="note-name">—</span><span id="note-octave" class="note-octave"></span>
-          <span id="note-en" class="note-en"></span>
         </div>
-        <dl class="details">
-          <div><dt>Desviación</dt><dd><span id="cents">—</span> cents</dd></div>
-          <div><dt>Medido</dt><dd><span id="frequency">—</span> Hz</dd></div>
-          <div><dt>Objetivo</dt><dd><span id="target">—</span> Hz</dd></div>
-          <div><dt>Claridad</dt><dd id="clarity">—</dd></div>
-        </dl>
+        <p class="hint"><span id="hint">Esperando sonido</span></p>
+        <p class="cents-readout"><span id="cents">—</span> cents</p>
       </section>
+
+      <dl class="details">
+        <div><dt>Medido</dt><dd><span id="frequency">—</span> Hz</dd></div>
+        <div><dt>Objetivo</dt><dd><span id="target">—</span> Hz</dd></div>
+        <div><dt>Notación inglesa</dt><dd id="note-en">—</dd></div>
+        <div><dt>Claridad</dt><dd id="clarity">—</dd></div>
+      </dl>
 
       <canvas id="waveform" aria-label="Forma de onda del micrófono" role="img"></canvas>
 
