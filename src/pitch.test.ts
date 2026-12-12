@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { detectPitch } from './pitch';
+
+const SAMPLE_RATES = [44100, 48000];
+const N = 2048;
+
+/** Diferencia en cents entre dos frecuencias. */
+const cents = (a: number, b: number) => 1200 * Math.log2(a / b);
+
+function tone(freq: number, sampleRate: number, harmonics: number[] = [1], phase = 0.3): Float32Array {
+  const out = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let v = 0;
+    harmonics.forEach((amp, h) => {
+      v += amp * Math.sin(2 * Math.PI * freq * (h + 1) * (i / sampleRate) + phase * (h + 1));
+    });
+    out[i] = 0.5 * v;
+  }
+  return out;
+}
+
+// Cuerdas de guitarra al aire, La de referencia y notas agudas.
+const FREQUENCIES = [55, 82.41, 110, 146.83, 196, 246.94, 329.63, 440, 659.25, 880, 1318.5];
+
+describe('detectPitch con tonos puros', () => {
+  for (const sr of SAMPLE_RATES) {
+    for (const f of FREQUENCIES) {
+      it(`${f} Hz a ${sr} Hz queda dentro de ±1 cent`, () => {
+        const result = detectPitch(tone(f, sr), sr);
+        expect(result).not.toBeNull();
+        expect(Math.abs(cents(result!.frequency, f))).toBeLessThan(1);
+      });
+    }
+  }
+});
+
+describe('detectPitch con armónicos (tipo instrumento)', () => {
+  // Segundo armónico más fuerte que la fundamental: caso típico de error de octava.
+  const harmonics = [0.6, 1, 0.5, 0.3];
+  for (const f of [82.41, 110, 196, 329.63]) {
+    it(`${f} Hz no salta de octava`, () => {
+      const result = detectPitch(tone(f, 44100, harmonics), 44100);
+      expect(result).not.toBeNull();
+      expect(Math.abs(cents(result!.frequency, f))).toBeLessThan(5);
+    });
+  }
+});
+
+describe('detectPitch sin señal útil', () => {
+  it('devuelve null en silencio', () => {
+    expect(detectPitch(new Float32Array(N), 44100)).toBeNull();
+  });
+
+  it('devuelve null con ruido blanco', () => {
+    let seed = 42;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32) * 2 - 1;
+    const noise = Float32Array.from({ length: N }, () => 0.3 * rand());
+    expect(detectPitch(noise, 44100)).toBeNull();
+  });
+});

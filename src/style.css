@@ -89,3 +89,62 @@ button:disabled {
   font-size: 0.875rem;
   color: #6b7280;
 }
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.frequency {
+  font-size: clamp(2.5rem, 9vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1;
+  min-width: 5ch;
+  text-align: right;
+}
+
+.unit {
+  font-size: 1.5rem;
+  color: #9ca3af;
+}
+
+.clarity {
+  margin-left: auto;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+button.secondary {
+  background: transparent;
+  color: #e5e7eb;
+  border: 1px solid #374151;
+}
+
+button.secondary:hover:not(:disabled) {
+  background: #1f2937;
+}
+
+.test-tone {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.test-tone label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #9ca3af;
+}
+
+.test-tone input {
+  font: inherit;
+  width: 6.5rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid #374151;
+  background: #11151c;
+  color: #e5e7eb;
+}

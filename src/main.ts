@@ -1,71 +1,115 @@
 import './style.css';
-import { describeMicError, startMicCapture, type MicCapture } from './audio';
+import { describeMicError, startMicCapture, startTestTone, type AudioCapture } from './audio';
+import { detectPitch } from './pitch';
 import { drawWaveform, fitCanvasToDisplay } from './waveform';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#waveform');
-const button = document.querySelector<HTMLButtonElement>('#toggle');
-const statusEl = document.querySelector<HTMLParagraphElement>('#status');
-
-if (!canvas || !button || !statusEl) {
-  throw new Error('Faltan elementos en index.html');
+function $<T extends Element>(selector: string): T {
+  const el = document.querySelector<T>(selector);
+  if (!el) throw new Error(`Falta ${selector} en index.html`);
+  return el;
 }
+
+const canvas = $<HTMLCanvasElement>('#waveform');
+const micButton = $<HTMLButtonElement>('#toggle');
+const toneButton = $<HTMLButtonElement>('#tone');
+const toneInput = $<HTMLInputElement>('#tone-frequency');
+const statusEl = $<HTMLParagraphElement>('#status');
+const frequencyEl = $<HTMLSpanElement>('#frequency');
+const clarityEl = $<HTMLSpanElement>('#clarity');
 
 const ctx = canvas.getContext('2d');
-if (!ctx) {
-  throw new Error('El navegador no soporta Canvas 2D');
-}
+if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
 
-let capture: MicCapture | null = null;
+type Source = 'mic' | 'tone';
+
+let capture: AudioCapture | null = null;
+let source: Source | null = null;
 let samples: Float32Array<ArrayBuffer> | null = null;
-let frameId = 0;
+let lastLog = 0;
+
+/** Cada cuánto se imprime la frecuencia en consola, en ms. */
+const LOG_INTERVAL = 250;
 
 function setStatus(text: string, isError = false): void {
-  statusEl!.textContent = text;
-  statusEl!.classList.toggle('error', isError);
+  statusEl.textContent = text;
+  statusEl.classList.toggle('error', isError);
 }
 
-function render(): void {
-  fitCanvasToDisplay(canvas!);
+function showPitch(frequency: number | null, clarity = 0): void {
+  frequencyEl.textContent = frequency === null ? '—' : frequency.toFixed(1);
+  clarityEl.textContent = frequency === null ? 'sin señal clara' : `claridad ${(clarity * 100).toFixed(0)} %`;
+}
+
+function render(now: number): void {
+  fitCanvasToDisplay(canvas);
+
   if (capture && samples) {
     capture.read(samples);
+    const pitch = detectPitch(samples, capture.context.sampleRate);
+    showPitch(pitch?.frequency ?? null, pitch?.clarity);
+
+    if (now - lastLog >= LOG_INTERVAL) {
+      lastLog = now;
+      console.log(pitch ? `${pitch.frequency.toFixed(2)} Hz (claridad ${pitch.clarity.toFixed(2)})` : 'sin señal');
+    }
   }
+
   drawWaveform(ctx!, samples);
-  frameId = requestAnimationFrame(render);
+  requestAnimationFrame(render);
 }
 
-async function start(): Promise<void> {
-  button!.disabled = true;
-  setStatus('Pidiendo permiso de micrófono…');
-  try {
-    capture = await startMicCapture();
-    samples = new Float32Array(capture.analyser.fftSize);
-    setStatus(`Escuchando · ${capture.context.sampleRate} Hz · buffer de ${samples.length} muestras`);
-    button!.textContent = 'Detener micrófono';
-  } catch (error) {
-    capture = null;
-    samples = null;
-    setStatus(describeMicError(error), true);
-  } finally {
-    button!.disabled = false;
-  }
+function updateButtons(): void {
+  micButton.textContent = source === 'mic' ? 'Detener micrófono' : 'Activar micrófono';
+  toneButton.textContent = source === 'tone' ? 'Detener tono' : 'Tono de prueba';
 }
 
 async function stop(): Promise<void> {
   const current = capture;
   capture = null;
+  source = null;
   samples = null;
-  button!.textContent = 'Activar micrófono';
-  setStatus('Micrófono apagado');
+  showPitch(null);
+  clarityEl.textContent = '';
+  updateButtons();
+  setStatus('Detenido');
   await current?.stop();
 }
 
-button.addEventListener('click', () => {
-  void (capture ? stop() : start());
+async function start(next: Source): Promise<void> {
+  await stop();
+  micButton.disabled = toneButton.disabled = true;
+  try {
+    if (next === 'mic') {
+      setStatus('Pidiendo permiso de micrófono…');
+      capture = await startMicCapture();
+    } else {
+      const frequency = toneInput.valueAsNumber;
+      if (!Number.isFinite(frequency) || frequency <= 0) throw new Error('Escribe una frecuencia válida para el tono.');
+      capture = await startTestTone(frequency);
+    }
+    source = next;
+    samples = new Float32Array(capture.analyser.fftSize);
+    const label = next === 'mic' ? 'Escuchando micrófono' : `Tono de prueba de ${toneInput.valueAsNumber} Hz`;
+    setStatus(`${label} · ${capture.context.sampleRate} Hz · buffer de ${samples.length} muestras`);
+  } catch (error) {
+    capture = null;
+    source = null;
+    samples = null;
+    setStatus(describeMicError(error), true);
+  } finally {
+    micButton.disabled = toneButton.disabled = false;
+    updateButtons();
+  }
+}
+
+micButton.addEventListener('click', () => void (source === 'mic' ? stop() : start('mic')));
+toneButton.addEventListener('click', () => void (source === 'tone' ? stop() : start('tone')));
+
+// Cambiar la frecuencia con el tono sonando lo reinicia con el nuevo valor.
+toneInput.addEventListener('change', () => {
+  if (source === 'tone') void start('tone');
 });
 
-// El canvas se dibuja siempre (línea plana sin micrófono), así la página no se ve vacía.
-frameId = requestAnimationFrame(render);
-window.addEventListener('pagehide', () => {
-  cancelAnimationFrame(frameId);
-  void capture?.stop();
-});
+setStatus('Detenido');
+requestAnimationFrame(render);
+window.addEventListener('pagehide', () => void capture?.stop());
