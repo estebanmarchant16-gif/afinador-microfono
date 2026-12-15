@@ -1,12 +1,14 @@
 # Afinador por micrófono
 
-Afinador cromático de instrumentos que corre en el navegador, con detección de tono en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
+Afinador cromático de instrumentos y **detector de acordes** que corre en el navegador, en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
 
 **[▶ Probar la demo](https://estebanmarchant16-gif.github.io/afinador-microfono/)**: pide permiso de micrófono, y el audio nunca sale de tu navegador.
 
 [![Tests y despliegue](https://github.com/estebanmarchant16-gif/afinador-microfono/actions/workflows/deploy.yml/badge.svg)](https://github.com/estebanmarchant16-gif/afinador-microfono/actions/workflows/deploy.yml)
 
-![Afinador en modo guitarra indicando La2 a -32 cents](docs/captura.png)
+| Afinador | Acordes |
+| --- | --- |
+| ![Afinador en modo guitarra indicando La2 a -32 cents](docs/captura.png) | ![Detector de acordes reconociendo La menor](docs/acordes.png) |
 
 ## Cómo correrlo
 
@@ -19,6 +21,8 @@ npm run dev
 
 Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **Activar micrófono** y acepta el permiso. Toca o silba una nota. Verás la nota más cercana en grande (p. ej. **La4**) y una aguja que marca cuántos cents está desafinada, de -50 a +50. La aguja y la nota se ponen **verdes** dentro de ±5 cents, **amarillas** hasta ±15 y **rojas** más allá, y un texto te dice si tienes que subir o bajar. Debajo están la frecuencia medida, la frecuencia objetivo, la notación inglesa (A4) y la claridad de la señal. El resumen también se imprime en la consola del navegador.
 
+En el modo **Acordes**, rasguea un acorde y verás su nombre (p. ej. **Lam**, *La menor (Am)*), un gráfico con la energía de cada una de las 12 notas, la nota del bajo y qué tan bien coincide. Con **Acorde de prueba** puedes escuchar y probar 25 acordes de guitarra sin instrumento.
+
 Elige tu **instrumento** para ver sus cuerdas al aire (se resalta la que estás tocando) y ajusta el **suavizado**: *Rápido* responde al instante, *Estable* deja la aguja quieta pero tarda un poco más. Los ajustes se recuerdan en el navegador.
 
 Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la frecuencia que escribas con un oscilador de Web Audio, la pasa por el mismo detector y la reproduce a volumen bajo.
@@ -27,7 +31,7 @@ Sin instrumento a mano, usa **Tono de prueba**: genera una onda senoidal de la f
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo con recarga en caliente |
 | `npm run build` | Revisa tipos y genera el sitio estático en `dist/` |
-| `npm test` | Corre los tests (detector, notas, medidor, estabilizador y presets) |
+| `npm test` | Corre los tests (detector, notas, medidor, estabilizador, presets y acordes) |
 | `npm run preview` | Sirve el build de `dist/` para probarlo |
 
 ## Cómo funciona (hasta ahora)
@@ -109,6 +113,27 @@ Un tono generado es fácil; una cuerda real tiene armónicos, un ataque caótico
 
 **Con ruido de fondo:** con ruido blanco a ~18 dB de relación señal/ruido, cada lectura aislada queda dentro de ±10 cents, y la mediana de 15 lecturas (el modo *Estable*) dentro de ±2 cents. Ambos casos están cubiertos por tests.
 
+### Detector de acordes
+
+La autocorrelación busca **un** período, y un acorde son varias notas a la vez, así que este modo usa otro camino: el **espectro**.
+
+```
+AnalyserNode (FFT de 16384 muestras) ─▶ picos ─▶ cromagrama (12 notas) ─▶ comparación con plantillas ─▶ votación ─▶ acorde
+```
+
+1. **FFT grande.** Con 16384 muestras a 48 kHz cada bin mide ~2,9 Hz; Mi2 y Fa2 están a ~5 Hz, así que las notas graves quedan separadas. A cambio, la ventana dura ~0,35 s, que para un acorde rasgueado está bien.
+2. **Picos refinados.** Se toman los máximos locales del espectro (en dB pasados a escala lineal) entre 65 y 2000 Hz y se refina su frecuencia con interpolación parabólica.
+3. **Supresión de armónicos.** El 3.er armónico de un Do suena como un Sol y el 5.º como un Mi. Si un pico es múltiplo entero (2× a 8×) de un pico más grave y fuerte, pesa solo un 25 %.
+4. **Cromagrama.** La magnitud de cada pico se suma a su clase de nota (Do, Do#, … Si), sin importar la octava, y se normaliza.
+5. **Plantillas.** 96 acordes: 12 fundamentales × 8 tipos (mayor, menor, 7, maj7, m7, sus2, sus4, dim). Se mide la similitud coseno de cada plantilla con el cromagrama, con dos ajustes:
+   - Una tétrada (Sol7) solo le gana a su tríada (Sol) si la supera por un margen, para que un armónico suelto no agregue una séptima.
+   - El **bajo** (la nota más grave con energía) suma un bono a los acordes con esa fundamental. Desempata acordes con las mismas notas: Do-Fa-Sol es **Dosus4** con Do abajo y **Fasus2** con Fa abajo.
+6. **Votación.** Se muestra el acorde que gana la mayoría de las últimas 12 detecciones (~0,2 s), para que el nombre no parpadee.
+
+**Cómo se probó:** `src/chords.test.ts` sintetiza 25 digitaciones abiertas de guitarra con armónicos que imitan una cuerda pulsada (amplitud ~1/n según el punto de pulsación, fase y volumen al azar). Las 25 se reconocen en tres rasgueos distintos. Un barrido con esas digitaciones transpuestas 1 a 4 trastes (como con cejilla) exige al menos 95 % de acierto; los únicos errores observados son tétradas leídas como su tríada (Sol#7 → Sol#), nunca una fundamental equivocada. En Chromium, con la FFT real del navegador y el acorde de prueba, los 25 acordes se reconocen bien.
+
+**Límites honestos:** no es Shazam (no reconoce canciones, sino el acorde que suena ahora). Acordes con muchas tensiones (9, 11, 13), inversiones poco claras o mucho ruido de fondo pueden confundirse. Una sola nota no se reporta como acorde.
+
 ### Detalles de la captura
 
 - **El `AudioContext` se crea al hacer clic.** Los navegadores no dejan arrancar audio al cargar la página, así que todo parte del botón.
@@ -132,6 +157,11 @@ src/
 ├── stabilizer.test.ts
 ├── instruments.ts # presets de guitarra, bajo, ukelele y violín
 ├── instruments.test.ts
+├── fft.ts       # FFT radix-2 + ventana de Blackman (para tests)
+├── chroma.ts    # picos del espectro, cromagrama y bajo
+├── chords.ts    # plantillas de acordes, puntuación y votación
+├── chords.test.ts
+├── testChords.ts # 25 digitaciones de guitarra para tests y acorde de prueba
 ├── waveform.ts  # dibujo de la forma de onda en el canvas
 ├── main.ts      # botón, estado y bucle de animación
 └── style.css
@@ -144,7 +174,8 @@ src/
 - [x] **Hito 3:** convertir frecuencia a nota, octava y cents
 - [x] **Hito 4:** interfaz del afinador con aguja
 - [x] **Hito 5:** robustez con instrumentos reales (compuerta de ruido, suavizado, presets)
-- [ ] **Hito 6 (opcional):** reconocimiento de acordes
+- [x] **Hito 6a:** reconocimiento de acordes
+- [ ] **Hito 6b:** biblioteca de acordes con diagramas de diapasón (guitarra, luego ukelele)
 
 ## Despliegue
 

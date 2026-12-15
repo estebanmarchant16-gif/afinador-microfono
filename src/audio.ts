@@ -79,25 +79,37 @@ export function describeMicError(error: unknown): string {
 }
 
 /**
- * Tono de prueba: un oscilador del propio Web Audio conectado al mismo
- * AnalyserNode que usaría el micrófono. Sirve para verificar el detector
- * con una frecuencia conocida antes de probar con un instrumento real.
+ * Tono de prueba: osciladores del propio Web Audio conectados al mismo
+ * AnalyserNode que usaría el micrófono. Sirve para verificar los detectores
+ * con frecuencias conocidas antes de probar con un instrumento real.
+ * Con una sola frecuencia es un tono puro; con varias, un acorde (en ese
+ * caso se usa onda de sierra, que trae armónicos como una cuerda).
  * Se escucha a volumen bajo para que sepas que está sonando.
  */
-export async function startTestTone(frequency: number, fftSize = FFT_SIZE): Promise<AudioCapture> {
+export async function startTestTone(
+  frequencies: number | readonly number[],
+  fftSize = FFT_SIZE,
+  type: OscillatorType = 'sine',
+): Promise<AudioCapture> {
+  const list = typeof frequencies === 'number' ? [frequencies] : frequencies;
   const context = new AudioContext();
   if (context.state === 'suspended') {
     await context.resume();
   }
 
-  const oscillator = new OscillatorNode(context, { type: 'sine', frequency });
   const analyser = context.createAnalyser();
   analyser.fftSize = fftSize;
+  const mix = new GainNode(context, { gain: 1 / list.length });
   const volume = new GainNode(context, { gain: 0.05 });
+  mix.connect(analyser);
+  mix.connect(volume).connect(context.destination);
 
-  oscillator.connect(analyser);
-  oscillator.connect(volume).connect(context.destination);
-  oscillator.start();
+  const oscillators = list.map((frequency) => {
+    const osc = new OscillatorNode(context, { type, frequency });
+    osc.connect(mix);
+    osc.start();
+    return osc;
+  });
 
   return {
     context,
@@ -106,8 +118,10 @@ export async function startTestTone(frequency: number, fftSize = FFT_SIZE): Prom
       analyser.getFloatTimeDomainData(buffer);
     },
     async stop() {
-      oscillator.stop();
-      oscillator.disconnect();
+      for (const osc of oscillators) {
+        osc.stop();
+        osc.disconnect();
+      }
       await context.close();
     },
   };
