@@ -10,12 +10,13 @@
     <main id="app" class="app" data-mode="tuner">
       <header>
         <h1>Afinador por micrófono</h1>
-        <p class="subtitle">Afinador cromático y detector de acordes en el navegador</p>
+        <p class="subtitle">Afinador cromático, detector de acordes y biblioteca de acordes en el navegador</p>
       </header>
 
       <fieldset id="mode" class="segmented mode" aria-label="Modo">
         <label><input type="radio" name="mode" value="tuner" checked />Afinador</label>
         <label><input type="radio" name="mode" value="chords" />Acordes</label>
+        <label><input type="radio" name="mode" value="library" />Biblioteca</label>
       </fieldset>
 
       <section id="tuner" class="tuner tuner-only" data-level="idle">
@@ -33,6 +34,15 @@
         <p class="chord-full"><span id="chord-full">Toca un acorde</span> <span id="chord-en" class="chord-en"></span></p>
         <ol id="chroma" class="chroma" aria-label="Energía por nota"></ol>
         <p class="chord-meta">Bajo: <span id="chord-bass">—</span> · Coincidencia: <span id="chord-score">—</span></p>
+        <div id="chord-shapes" class="shapes" aria-label="Cómo tocarlo"></div>
+      </section>
+
+      <section id="library" class="library library-only" aria-label="Biblioteca de acordes">
+        <fieldset id="library-root" class="chips"><legend>Nota</legend></fieldset>
+        <fieldset id="library-type" class="chips"><legend>Tipo</legend></fieldset>
+        <h2 class="library-title"><span id="library-name">Do</span> <span id="library-full" class="library-full"></span></h2>
+        <p class="library-notes">Notas: <span id="library-notes"></span></p>
+        <div id="library-shapes" class="shapes"></div>
       </section>
 
       <form class="settings tuner-only" onsubmit="return false">
@@ -52,9 +62,9 @@
         <div><dt>Claridad</dt><dd id="clarity">—</dd></div>
       </dl>
 
-      <canvas id="waveform" aria-label="Forma de onda del micrófono" role="img"></canvas>
+      <canvas id="waveform" class="capture-only" aria-label="Forma de onda del micrófono" role="img"></canvas>
 
-      <div class="controls">
+      <div class="controls capture-only">
         <button id="toggle" type="button">Activar micrófono</button>
         <div class="test-tone">
           <button id="tone" type="button" class="secondary">Tono de prueba</button>

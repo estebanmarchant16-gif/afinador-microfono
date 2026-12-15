@@ -1,14 +1,14 @@
 # Afinador por micrófono
 
-Afinador cromático de instrumentos y **detector de acordes** que corre en el navegador, en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
+Afinador cromático de instrumentos, **detector de acordes** y **biblioteca de acordes** con diagramas, que corre en el navegador, en tiempo real. Hecho con **TypeScript + Web Audio API + Canvas**, sin frameworks, y empaquetado con **Vite**.
 
 **[▶ Probar la demo](https://estebanmarchant16-gif.github.io/afinador-microfono/)**: pide permiso de micrófono, y el audio nunca sale de tu navegador.
 
 [![Tests y despliegue](https://github.com/estebanmarchant16-gif/afinador-microfono/actions/workflows/deploy.yml/badge.svg)](https://github.com/estebanmarchant16-gif/afinador-microfono/actions/workflows/deploy.yml)
 
-| Afinador | Acordes |
-| --- | --- |
-| ![Afinador en modo guitarra indicando La2 a -32 cents](docs/captura.png) | ![Detector de acordes reconociendo La menor](docs/acordes.png) |
+| Afinador | Acordes | Biblioteca |
+| --- | --- | --- |
+| ![Afinador en modo guitarra indicando La2 a -32 cents](docs/captura.png) | ![Detector de acordes reconociendo La menor](docs/acordes.png) | ![Biblioteca mostrando Fa mayor con dos digitaciones](docs/biblioteca.png) |
 
 ## Cómo correrlo
 
@@ -21,7 +21,9 @@ npm run dev
 
 Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **Activar micrófono** y acepta el permiso. Toca o silba una nota. Verás la nota más cercana en grande (p. ej. **La4**) y una aguja que marca cuántos cents está desafinada, de -50 a +50. La aguja y la nota se ponen **verdes** dentro de ±5 cents, **amarillas** hasta ±15 y **rojas** más allá, y un texto te dice si tienes que subir o bajar. Debajo están la frecuencia medida, la frecuencia objetivo, la notación inglesa (A4) y la claridad de la señal. El resumen también se imprime en la consola del navegador.
 
-En el modo **Acordes**, rasguea un acorde y verás su nombre (p. ej. **Lam**, *La menor (Am)*), un gráfico con la energía de cada una de las 12 notas, la nota del bajo y qué tan bien coincide. Con **Acorde de prueba** puedes escuchar y probar 25 acordes de guitarra sin instrumento.
+En el modo **Acordes**, rasguea un acorde y verás su nombre (p. ej. **Lam**, *La menor (Am)*), un gráfico con la energía de cada una de las 12 notas, la nota del bajo y qué tan bien coincide. Debajo aparecen los **diagramas** para tocarlo. Con **Acorde de prueba** puedes escuchar y probar los 96 acordes de la biblioteca sin instrumento.
+
+En **Biblioteca** eliges nota y tipo y ves todas las digitaciones de guitarra de ese acorde (abiertas y con cejilla), con los dedos, y puedes escucharlas con **▶ Escuchar**.
 
 Elige tu **instrumento** para ver sus cuerdas al aire (se resalta la que estás tocando) y ajusta el **suavizado**: *Rápido* responde al instante, *Estable* deja la aguja quieta pero tarda un poco más. Los ajustes se recuerdan en el navegador.
 
@@ -132,6 +134,21 @@ AnalyserNode (FFT de 16384 muestras) ─▶ picos ─▶ cromagrama (12 notas) �
 
 **Cómo se probó:** `src/chords.test.ts` sintetiza 25 digitaciones abiertas de guitarra con armónicos que imitan una cuerda pulsada (amplitud ~1/n según el punto de pulsación, fase y volumen al azar). Las 25 se reconocen en tres rasgueos distintos. Un barrido con esas digitaciones transpuestas 1 a 4 trastes (como con cejilla) exige al menos 95 % de acierto; los únicos errores observados son tétradas leídas como su tríada (Sol#7 → Sol#), nunca una fundamental equivocada. En Chromium, con la FFT real del navegador y el acorde de prueba, los 25 acordes se reconocen bien.
 
+### Biblioteca de acordes
+
+`src/library/` modela **instrumento + afinación + digitaciones**, no "acordes de guitarra" sueltos:
+
+- `fretboard.ts`: un `FretboardInstrument` (notas MIDI de las cuerdas al aire, de grave a agudo) y un `ChordShape` (traste y dedo por cuerda, cejilla opcional).
+- `guitar.ts`: 208 digitaciones para los 96 acordes (12 notas × 8 tipos).
+  - 29 acordes abiertos clásicos, escritos a mano con sus dedos.
+  - **Formas móviles** con cejilla: forma de Mi (fundamental en la 6.ª cuerda) y forma de La (en la 5.ª). Una plantilla por tipo se desplaza por el mástil y genera las 12 fundamentales. En el traste 0 la cejilla desaparece y queda la versión abierta.
+- `diagram.ts`: el diagrama en SVG (cuerdas, trastes, cejuela o número de traste, dedos, cejilla, × y ○).
+- `play.ts`: reproduce una digitación como un rasgueo, con las cuerdas escalonadas 35 ms y un decaimiento como el de una cuerda pulsada.
+
+**Validación** (`library.test.ts`): cada digitación se convierte en notas a partir de la afinación y se verifica que suene **exactamente** las notas de su acorde, sin ninguna ajena; en tétradas se permite omitir la quinta. También se verifica que la nota más grave sea la fundamental, que entre en 5 trastes y que cada cuerda pisada tenga dedo. Además, el detector se prueba con las 208 digitaciones sintetizadas: reconoce el 98,7 % exacto, y los errores son siempre tétradas leídas como su tríada.
+
+**Sumar ukelele** es agregar un `FretboardInstrument` con afinación `[67, 60, 64, 69]` (Sol Do Mi La) y sus digitaciones a `LIBRARIES` en `src/library/index.ts`. El diagrama se adapta solo a 4 cuerdas.
+
 **Límites honestos:** no es Shazam (no reconoce canciones, sino el acorde que suena ahora). Acordes con muchas tensiones (9, 11, 13), inversiones poco claras o mucho ruido de fondo pueden confundirse. Una sola nota no se reporta como acorde.
 
 ### Detalles de la captura
@@ -161,7 +178,8 @@ src/
 ├── chroma.ts    # picos del espectro, cromagrama y bajo
 ├── chords.ts    # plantillas de acordes, puntuación y votación
 ├── chords.test.ts
-├── testChords.ts # 25 digitaciones de guitarra para tests y acorde de prueba
+├── library/     # biblioteca: modelo de mástil, guitarra, diagramas SVG, rasgueo
+├── testing/     # síntesis de guitarra y digitaciones para los tests
 ├── waveform.ts  # dibujo de la forma de onda en el canvas
 ├── main.ts      # botón, estado y bucle de animación
 └── style.css
@@ -175,7 +193,8 @@ src/
 - [x] **Hito 4:** interfaz del afinador con aguja
 - [x] **Hito 5:** robustez con instrumentos reales (compuerta de ruido, suavizado, presets)
 - [x] **Hito 6a:** reconocimiento de acordes
-- [ ] **Hito 6b:** biblioteca de acordes con diagramas de diapasón (guitarra, luego ukelele)
+- [x] **Hito 6b:** biblioteca de acordes con diagramas de diapasón (guitarra)
+- [ ] Ukelele y otras afinaciones en la biblioteca
 
 ## Despliegue
 

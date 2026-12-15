@@ -401,8 +401,11 @@ button.secondary:hover:not(:disabled) {
 
 /* ---------- Modos ---------- */
 
-.app[data-mode='tuner'] .chords-only,
-.app[data-mode='chords'] .tuner-only {
+.app:not([data-mode='tuner']) .tuner-only,
+.app:not([data-mode='chords']) .chords-only,
+.app:not([data-mode='library']) .library-only,
+.app[data-mode='library'] .capture-only,
+.app[data-mode='library'] #waveform {
   display: none;
 }
 
@@ -514,4 +517,177 @@ button.secondary:hover:not(:disabled) {
   border: 1px solid #374151;
   background: #11151c;
   color: #e5e7eb;
+}
+
+button.small {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+/* ---------- Diagramas ---------- */
+
+.shapes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.chord-view .shapes:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.shape-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 0.75rem 0.85rem;
+  border: 1px solid #232a36;
+  border-radius: 0.75rem;
+  background: #0f1319;
+  width: 9.5rem;
+}
+
+.shape-card figcaption {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  text-align: center;
+  min-height: 2.2em;
+}
+
+.chord-diagram {
+  width: 100%;
+  max-width: 9rem;
+  height: auto;
+}
+
+.chord-diagram .fret {
+  stroke: #4b5563;
+  stroke-width: 1;
+}
+
+.chord-diagram .string {
+  stroke: #9ca3af;
+  stroke-width: 1.2;
+}
+
+.chord-diagram .nut {
+  fill: #e5e7eb;
+}
+
+.chord-diagram .dot,
+.chord-diagram .barre {
+  fill: #4ade80;
+}
+
+.chord-diagram .finger {
+  fill: #052e16;
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.chord-diagram .open {
+  fill: none;
+  stroke: #e5e7eb;
+  stroke-width: 1.3;
+}
+
+.chord-diagram .marker {
+  fill: #6b7280;
+  font-size: 13px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.chord-diagram .fret-label {
+  fill: #9ca3af;
+  font-size: 11px;
+  text-anchor: end;
+  dominant-baseline: central;
+}
+
+/* ---------- Biblioteca ---------- */
+
+.library {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chips legend {
+  width: 100%;
+  margin-bottom: 0.35rem;
+  text-align: center;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+}
+
+.chips label {
+  position: relative;
+  min-width: 2.9rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #374151;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #9ca3af;
+  cursor: pointer;
+}
+
+.chips input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.chips label:has(input:checked) {
+  border-color: #4ade80;
+  background: color-mix(in srgb, #4ade80 18%, transparent);
+  color: #f9fafb;
+  font-weight: 600;
+}
+
+.chips label:has(input:focus-visible) {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.library-title {
+  margin: 0.75rem 0 0;
+  font-size: clamp(2.5rem, 10vw, 4rem);
+  line-height: 1;
+  color: #4ade80;
+  text-align: center;
+}
+
+.library-full {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 400;
+  color: #e5e7eb;
+}
+
+.library-notes {
+  margin: 0 0 0.5rem;
+  color: #9ca3af;
 }
