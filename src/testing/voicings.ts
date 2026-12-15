@@ -1,6 +1,6 @@
 /**
  * Digitaciones abiertas habituales de guitarra, como notas MIDI de la cuerda
- * más grave a la más aguda. Se usan en los tests y en el "acorde de prueba".
+ * más grave a la más aguda. Se usan en los tests del detector.
  */
 export const TEST_VOICINGS: ReadonlyArray<readonly [name: string, midiNotes: readonly number[]]> = [
   ['Do', [48, 52, 55, 60, 64]],

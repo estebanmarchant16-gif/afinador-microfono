@@ -1,13 +1,14 @@
 import './style.css';
 import { analyzeSpectrum, dbToMagnitude, type SpectrumAnalysis } from './chroma';
-import { ALL_CHORDS, ChordVote, detectChord, type Chord } from './chords';
+import { ALL_CHORDS, CHORD_TYPES, ChordVote, detectChord, makeChord, type Chord } from './chords';
 import { describeMicError, startMicCapture, startTestTone, type AudioCapture } from './audio';
 import { Gauge } from './gauge';
 import { DEFAULT_INSTRUMENT_ID, getInstrument, INSTRUMENTS, nearestString, type Instrument } from './instruments';
 import { formatCents, frequencyToNote, midiToFrequency, NOTE_NAMES } from './notes';
+import { createChordDiagram, DEFAULT_LIBRARY, shapeNotes, type ChordShape } from './library';
+import { strum } from './library/play';
 import { detectPitch, rms } from './pitch';
 import { PitchStabilizer, SMOOTHING_LEVELS, type SmoothingLevel } from './stabilizer';
-import { TEST_VOICINGS } from './testChords';
 import { tuningState } from './tuning';
 import { drawWaveform, fitCanvasToDisplay } from './waveform';
 
@@ -45,6 +46,13 @@ const chordBassEl = $<HTMLSpanElement>('#chord-bass');
 const chordScoreEl = $<HTMLSpanElement>('#chord-score');
 const chromaEl = $<HTMLOListElement>('#chroma');
 const testChordSelect = $<HTMLSelectElement>('#test-chord');
+const chordShapesEl = $<HTMLElement>('#chord-shapes');
+const libraryRootEl = $<HTMLFieldSetElement>('#library-root');
+const libraryTypeEl = $<HTMLFieldSetElement>('#library-type');
+const libraryNameEl = $<HTMLSpanElement>('#library-name');
+const libraryFullEl = $<HTMLSpanElement>('#library-full');
+const libraryNotesEl = $<HTMLSpanElement>('#library-notes');
+const libraryShapesEl = $<HTMLElement>('#library-shapes');
 
 const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
@@ -53,7 +61,7 @@ if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
 
 const STORAGE_KEY = 'afinador:ajustes';
 
-type Mode = 'tuner' | 'chords';
+type Mode = 'tuner' | 'chords' | 'library';
 
 interface Settings {
   instrument: string;
@@ -68,7 +76,7 @@ function loadSettings(): Settings {
     return {
       instrument: getInstrument(saved.instrument).id,
       smoothing: saved.smoothing && saved.smoothing in SMOOTHING_LEVELS ? saved.smoothing : fallback.smoothing,
-      mode: saved.mode === 'chords' ? 'chords' : 'tuner',
+      mode: saved.mode === 'chords' || saved.mode === 'library' ? saved.mode : 'tuner',
     };
   } catch {
     return fallback;
@@ -209,7 +217,38 @@ function showChroma(analysis: SpectrumAnalysis | null, chord: Chord | null): voi
   }
 }
 
+// ---------- Biblioteca y diagramas ----------
+
+const library = DEFAULT_LIBRARY;
+
+function shapeCard(shape: ChordShape, chord: Chord): HTMLElement {
+  const card = document.createElement('figure');
+  card.className = 'shape-card';
+  card.append(createChordDiagram(library.instrument, shape, `${chord.name}: ${shape.label}`));
+  const caption = document.createElement('figcaption');
+  caption.textContent = shape.label;
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.className = 'secondary small';
+  play.textContent = '▶ Escuchar';
+  play.addEventListener('click', () => void strum(shapeNotes(library.instrument, shape)));
+  card.append(caption, play);
+  return card;
+}
+
+function renderShapes(container: HTMLElement, chord: Chord | null, max = Infinity): void {
+  const shapes = chord ? (library.shapes.get(chord.name) ?? []).slice(0, max) : [];
+  container.replaceChildren(...shapes.map((shape) => shapeCard(shape, chord!)));
+}
+
+let shownChord: string | null = null;
+
 function showChord(chord: Chord | null, analysis: SpectrumAnalysis | null, score: number | null): string {
+  // Los diagramas se rehacen solo cuando cambia el acorde, no en cada frame.
+  if ((chord?.name ?? null) !== shownChord) {
+    shownChord = chord?.name ?? null;
+    renderShapes(chordShapesEl, chord, 3);
+  }
   chordEl.dataset.state = chord ? 'found' : capture ? 'listening' : 'idle';
   showChroma(analysis, chord);
   if (!chord) {
@@ -301,8 +340,9 @@ async function start(next: Source): Promise<void> {
       setStatus('Pidiendo permiso de micrófono…');
       capture = await startMicCapture(fftSizeFor(settings.mode));
     } else if (settings.mode === 'chords') {
-      const voicing = TEST_VOICINGS.find(([name]) => name === testChordSelect.value) ?? TEST_VOICINGS[0]!;
-      capture = await startTestTone(voicing[1].map((m) => midiToFrequency(m)), CHORD_FFT_SIZE, 'sawtooth');
+      const shape = library.shapes.get(testChordSelect.value)?.[0] ?? library.shapes.get('Do')![0]!;
+      const notes = shapeNotes(library.instrument, shape);
+      capture = await startTestTone(notes.map((m) => midiToFrequency(m)), CHORD_FFT_SIZE, 'sawtooth');
     } else {
       const frequency = toneInput.valueAsNumber;
       if (!Number.isFinite(frequency) || frequency <= 0) throw new Error('Escribe una frecuencia válida para el tono.');
@@ -348,8 +388,8 @@ function setMode(mode: Mode): void {
   chordVote.reset();
   showReading(null, false);
   showChord(null, null, null);
-  // Un tono de prueba no sirve en el otro modo: se detiene.
-  if (source === 'tone') void stop();
+  // Un tono de prueba no sirve en el otro modo, y la biblioteca no usa el micrófono.
+  if (source === 'tone' || mode === 'library') void stop();
   else resizeBuffers();
 }
 
@@ -384,7 +424,57 @@ for (const input of modeEl.querySelectorAll<HTMLInputElement>('input[name=mode]'
 }
 appEl.dataset.mode = settings.mode;
 
-testChordSelect.append(...TEST_VOICINGS.map(([name]) => new Option(name, name)));
+// Acorde de prueba: toda la biblioteca, agrupada por tipo.
+testChordSelect.append(
+  ...CHORD_TYPES.map((type) => {
+    const group = document.createElement('optgroup');
+    group.label = type.quality[0]!.toUpperCase() + type.quality.slice(1);
+    group.append(...ALL_CHORDS.filter((c) => c.type === type).map((c) => new Option(c.name, c.name)));
+    return group;
+  }),
+);
+
+// Vista de biblioteca: elegir nota y tipo.
+let libraryRoot = 0;
+let libraryType = CHORD_TYPES[0]!;
+
+function chip(name: string, value: string, label: string, checked: boolean, onChange: () => void): HTMLLabelElement {
+  const wrapper = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  input.addEventListener('change', onChange);
+  wrapper.append(input, label);
+  return wrapper;
+}
+
+function renderLibrary(): void {
+  const chord = makeChord(libraryRoot, libraryType);
+  libraryNameEl.textContent = chord.name;
+  libraryFullEl.textContent = `${chord.fullName} (${chord.nameEn})`;
+  libraryNotesEl.textContent = chord.pitchClasses.map((pc) => NOTE_NAMES[pc]).join(' · ');
+  renderShapes(libraryShapesEl, chord);
+}
+
+libraryRootEl.append(
+  ...NOTE_NAMES.map((name, pc) =>
+    chip('library-root', String(pc), name, pc === libraryRoot, () => {
+      libraryRoot = pc;
+      renderLibrary();
+    }),
+  ),
+);
+libraryTypeEl.append(
+  ...CHORD_TYPES.map((type) =>
+    chip('library-type', type.id, type.suffix || 'mayor', type === libraryType, () => {
+      libraryType = type;
+      renderLibrary();
+    }),
+  ),
+);
+renderLibrary();
 testChordSelect.addEventListener('change', () => {
   if (source === 'tone') void start('tone');
 });
