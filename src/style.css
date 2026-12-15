@@ -398,3 +398,120 @@ button.secondary:hover:not(:disabled) {
   outline: 3px solid #93c5fd;
   outline-offset: -3px;
 }
+
+/* ---------- Modos ---------- */
+
+.app[data-mode='tuner'] .chords-only,
+.app[data-mode='chords'] .tuner-only {
+  display: none;
+}
+
+.segmented.mode {
+  align-self: center;
+}
+
+.segmented.mode label {
+  padding: 0.55rem 1.4rem;
+  font-weight: 600;
+}
+
+/* ---------- Vista de acordes ---------- */
+
+.chord-view {
+  --chord-color: #6b7280;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 22rem;
+  justify-content: center;
+}
+
+.chord-view[data-state='found'] {
+  --chord-color: #4ade80;
+}
+
+.chord-name {
+  margin: 0;
+  font-size: clamp(4rem, 16vw, 7rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--chord-color);
+  transition: color 150ms;
+}
+
+.chord-view[data-state='idle'] .chord-name,
+.chord-view[data-state='listening'] .chord-name {
+  color: #4b5563;
+}
+
+.chord-full {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #e5e7eb;
+}
+
+.chord-en {
+  color: #6b7280;
+}
+
+.chroma {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 0.3rem;
+  width: min(100%, 34rem);
+  height: 9rem;
+  margin: 1rem 0 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.chroma li {
+  --level: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.chroma .bar {
+  width: 100%;
+  height: calc(var(--level) * 100% + 2px);
+  max-height: calc(100% - 1.3rem);
+  border-radius: 0.25rem 0.25rem 0 0;
+  background: #374151;
+  transition: height 80ms linear, background 150ms;
+}
+
+.chroma li.in-chord .bar {
+  background: var(--chord-color);
+}
+
+.chroma .label {
+  font-size: 0.7rem;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.chroma li.in-chord .label {
+  color: #e5e7eb;
+  font-weight: 600;
+}
+
+.chord-meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.test-tone select {
+  font: inherit;
+  padding: 0.55rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid #374151;
+  background: #11151c;
+  color: #e5e7eb;
+}

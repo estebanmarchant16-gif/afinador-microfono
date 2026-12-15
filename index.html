@@ -7,13 +7,18 @@
     <title>Afinador por micrófono</title>
   </head>
   <body>
-    <main class="app">
+    <main id="app" class="app" data-mode="tuner">
       <header>
         <h1>Afinador por micrófono</h1>
-        <p class="subtitle">Afinador cromático en el navegador</p>
+        <p class="subtitle">Afinador cromático y detector de acordes en el navegador</p>
       </header>
 
-      <section id="tuner" class="tuner" data-level="idle">
+      <fieldset id="mode" class="segmented mode" aria-label="Modo">
+        <label><input type="radio" name="mode" value="tuner" checked />Afinador</label>
+        <label><input type="radio" name="mode" value="chords" />Acordes</label>
+      </fieldset>
+
+      <section id="tuner" class="tuner tuner-only" data-level="idle">
         <div id="gauge" class="gauge-wrap"></div>
         <div class="note" aria-live="off">
           <span id="note-name" class="note-name">—</span><span id="note-octave" class="note-octave"></span>
@@ -23,7 +28,14 @@
         <ol id="strings" class="strings" aria-label="Cuerdas al aire"></ol>
       </section>
 
-      <form class="settings" onsubmit="return false">
+      <section id="chord" class="chord-view chords-only" data-state="idle" aria-live="polite">
+        <p class="chord-name"><span id="chord-name">—</span></p>
+        <p class="chord-full"><span id="chord-full">Toca un acorde</span> <span id="chord-en" class="chord-en"></span></p>
+        <ol id="chroma" class="chroma" aria-label="Energía por nota"></ol>
+        <p class="chord-meta">Bajo: <span id="chord-bass">—</span> · Coincidencia: <span id="chord-score">—</span></p>
+      </section>
+
+      <form class="settings tuner-only" onsubmit="return false">
         <label>
           Instrumento
           <select id="instrument"></select>
@@ -33,7 +45,7 @@
         </fieldset>
       </form>
 
-      <dl class="details">
+      <dl class="details tuner-only">
         <div><dt>Medido</dt><dd><span id="frequency">—</span> Hz</dd></div>
         <div><dt>Objetivo</dt><dd><span id="target">—</span> Hz</dd></div>
         <div><dt>Notación inglesa</dt><dd id="note-en">—</dd></div>
@@ -46,10 +58,11 @@
         <button id="toggle" type="button">Activar micrófono</button>
         <div class="test-tone">
           <button id="tone" type="button" class="secondary">Tono de prueba</button>
-          <label>
+          <label class="tuner-only">
             <input id="tone-frequency" type="number" min="40" max="1400" step="0.01" value="440" />
             Hz
           </label>
+          <select id="test-chord" class="chords-only" aria-label="Acorde de prueba"></select>
         </div>
         <p id="status" class="status" role="status" aria-live="polite">Micrófono apagado</p>
       </div>
