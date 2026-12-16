@@ -126,3 +126,56 @@ export async function startTestTone(
     },
   };
 }
+
+/**
+ * Melodía de prueba: una sola voz que recorre `frequencies` en bucle, cada
+ * nota de `noteSeconds` con un pequeño silencio entre notas (como al
+ * puntear). Sirve para probar el reconocimiento de punteo sin guitarra.
+ */
+export async function startTestMelody(
+  frequencies: readonly number[],
+  noteSeconds = 0.45,
+  fftSize = FFT_SIZE,
+): Promise<AudioCapture> {
+  const context = new AudioContext();
+  if (context.state === 'suspended') await context.resume();
+
+  const analyser = context.createAnalyser();
+  analyser.fftSize = fftSize;
+  const osc = new OscillatorNode(context, { type: 'triangle', frequency: frequencies[0] ?? 440 });
+  const env = new GainNode(context, { gain: 0 });
+  const volume = new GainNode(context, { gain: 0.08 });
+  osc.connect(env);
+  env.connect(analyser);
+  env.connect(volume).connect(context.destination);
+
+  // Se programan varias vueltas de la melodía de una vez (~3 minutos).
+  const gap = 0.1;
+  const start = context.currentTime + 0.05;
+  const loops = Math.ceil(180 / (frequencies.length * noteSeconds));
+  for (let loop = 0, i = 0; loop < loops; loop++) {
+    for (const f of frequencies) {
+      const t = start + i * noteSeconds;
+      osc.frequency.setValueAtTime(f, t);
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(1, t + 0.01);
+      env.gain.setValueAtTime(1, t + noteSeconds - gap);
+      env.gain.linearRampToValueAtTime(0, t + noteSeconds - gap + 0.01);
+      i++;
+    }
+  }
+  osc.start(start);
+
+  return {
+    context,
+    analyser,
+    read(buffer) {
+      analyser.getFloatTimeDomainData(buffer);
+    },
+    async stop() {
+      osc.stop();
+      osc.disconnect();
+      await context.close();
+    },
+  };
+}

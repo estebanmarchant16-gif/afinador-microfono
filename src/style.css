@@ -18,6 +18,7 @@ body {
 }
 
 .app {
+  min-width: 0;
   width: min(100%, 52rem);
   display: flex;
   flex-direction: column;
@@ -403,6 +404,7 @@ button.secondary:hover:not(:disabled) {
 
 .app:not([data-mode='tuner']) .tuner-only,
 .app:not([data-mode='chords']) .chords-only,
+.app:not([data-mode='lead']) .lead-only,
 .app:not([data-mode='library']) .library-only,
 .app[data-mode='library'] .capture-only,
 .app[data-mode='library'] #waveform {
@@ -690,4 +692,171 @@ button.small {
 .library-notes {
   margin: 0 0 0.5rem;
   color: #9ca3af;
+}
+
+/* ---------- Punteo ---------- */
+
+.lead-view {
+  --lead-color: #6b7280;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.lead-view[data-state='found'] {
+  --lead-color: #60a5fa;
+}
+
+.lead-now {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  min-height: 7rem;
+}
+
+.lead-note {
+  margin: 0;
+  min-width: 4ch;
+  text-align: right;
+  font-size: clamp(3.5rem, 13vw, 5.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--lead-color);
+}
+
+.lead-view:not([data-state='found']) .lead-note {
+  color: #4b5563;
+}
+
+.lead-octave {
+  font-size: 0.4em;
+  color: #9ca3af;
+}
+
+.lead-info p {
+  margin: 0.15rem 0;
+}
+
+.lead-position {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.lead-alternatives,
+.lead-cents,
+.lead-help {
+  color: #9ca3af;
+  font-size: 0.875rem;
+}
+
+.lead-help {
+  margin: 0;
+}
+
+.fretboard-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid #232a36;
+  background: #0f1319;
+  padding: 0.5rem 0.25rem;
+}
+
+.fretboard {
+  display: block;
+  min-width: 46rem;
+  width: 100%;
+  height: auto;
+}
+
+.fretboard .board {
+  fill: #1c1917;
+}
+
+.fretboard .fretwire {
+  stroke: #78716c;
+  stroke-width: 2;
+}
+
+.fretboard .nut {
+  fill: #e7e5e4;
+}
+
+.fretboard .gstring {
+  stroke: #d6d3d1;
+}
+
+.fretboard .inlay {
+  fill: #44403c;
+}
+
+.fretboard .fret-number,
+.fretboard .string-name {
+  fill: #6b7280;
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.fretboard .alt {
+  fill: none;
+  stroke: #60a5fa;
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  opacity: 0.8;
+}
+
+.fretboard .trail {
+  fill: #60a5fa;
+}
+
+.fretboard .chosen {
+  fill: #60a5fa;
+  stroke: #dbeafe;
+  stroke-width: 2;
+}
+
+.fretboard .chosen-label {
+  fill: #0b1220;
+  font-size: 9px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.tab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tab-header h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+}
+
+.tab {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid #232a36;
+  background: #0f1319;
+  color: #e5e7eb;
+  font: 0.95rem/1.35 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  min-height: 9.5em;
+}
+
+@media (max-width: 480px) {
+  .segmented.mode label {
+    padding: 0.5rem 0.65rem;
+    font-size: 0.9rem;
+  }
 }
