@@ -4,7 +4,7 @@ import { ALL_CHORDS, CHORD_TYPES, ChordVote, detectChord, makeChord, type Chord 
 import { describeMicError, startMicCapture, startTestMelody, startTestTone, type AudioCapture } from './audio';
 import { FretboardView } from './fretboardView';
 import { Gauge } from './gauge';
-import { LeadTracker, positionsFor, stringNumber, toTab } from './lead';
+import { LeadTracker, stringNumber } from './lead';
 import { GUITAR } from './library/guitar';
 import { DEFAULT_INSTRUMENT_ID, getInstrument, INSTRUMENTS, nearestString, type Instrument } from './instruments';
 import { formatCents, frequencyToNote, midiToFrequency, NOTE_NAMES } from './notes';
@@ -60,10 +60,8 @@ const leadEl = $<HTMLElement>('#lead');
 const leadNoteEl = $<HTMLSpanElement>('#lead-note');
 const leadOctaveEl = $<HTMLSpanElement>('#lead-octave');
 const leadPositionEl = $<HTMLParagraphElement>('#lead-position');
-const leadAltEl = $<HTMLParagraphElement>('#lead-alternatives');
 const leadCentsEl = $<HTMLSpanElement>('#lead-cents');
-const leadTabEl = $<HTMLPreElement>('#lead-tab');
-const leadClearButton = $<HTMLButtonElement>('#lead-clear');
+
 
 const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
@@ -301,14 +299,13 @@ function processChords(c: AudioCapture, time: Float32Array): string {
 
 // ---------- Modo punteo ----------
 
-/** Nombres de cuerda para el mástil y la tablatura (la 1.ª en minúscula, como en las tablaturas). */
+/** Nombres de cuerda para el mástil (la 1.ª en minúscula, como se suele escribir). */
 const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
 const fretboard = new FretboardView($<HTMLElement>('#fretboard'), GUITAR, STRING_NAMES);
 const leadTracker = new LeadTracker(GUITAR, 16);
 /** Punteo: respuesta rápida. Poca mediana y ataque corto para no perder notas seguidas. */
 const leadStabilizer = new PitchStabilizer({ windowSize: 3, attackMs: 40, holdMs: 120, noteChangeCents: 60 });
 let leadKey = '';
-let leadTabKey = '';
 
 function ordinal(n: number): string {
   return `${n}.ª`;
@@ -319,18 +316,10 @@ function describePosition(p: { string: number; fret: number }): string {
   return `${ordinal(stringNumber(GUITAR, p.string))} cuerda, ${where}`;
 }
 
-function renderTab(): void {
-  const key = leadTracker.history.map((n) => `${n.position.string}:${n.position.fret}`).join(',');
-  if (key === leadTabKey) return;
-  leadTabKey = key;
-  leadTabEl.textContent = toTab(GUITAR, leadTracker.history, STRING_NAMES).join('\n');
-}
-
 function showLead(midi: number | null, cents: number | null): string {
   const played = leadTracker.push(midi);
-  const key = played ? `${played.midi}:${played.position.string}:${played.position.fret}` : 'none';
+  const key = played ? `${played.midi}:${played.position.string}:${played.position.fret}` : capture ? 'listening' : 'idle';
   if (cents !== null) leadCentsEl.textContent = formatCents(cents);
-  renderTab();
   if (key === leadKey) return played ? `${leadNoteEl.textContent}${leadOctaveEl.textContent} ${leadPositionEl.textContent}` : 'sin nota';
   leadKey = key;
 
@@ -339,20 +328,16 @@ function showLead(midi: number | null, cents: number | null): string {
     leadNoteEl.textContent = '—';
     leadOctaveEl.textContent = '';
     leadPositionEl.textContent = capture ? 'Escuchando…' : 'Puntea una nota';
-    leadAltEl.textContent = '';
     leadCentsEl.textContent = '—';
-    fretboard.show(null, [], '', leadTracker.history);
+    fretboard.show(null, '');
     return 'sin nota';
   }
 
   const note = frequencyToNote(midiToFrequency(played.midi))!;
-  const alternatives = positionsFor(GUITAR, played.midi);
-  const others = alternatives.filter((p) => p.string !== played.position.string);
   leadNoteEl.textContent = note.name;
   leadOctaveEl.textContent = String(note.octave);
   leadPositionEl.textContent = describePosition(played.position);
-  leadAltEl.textContent = others.length ? `También en: ${others.map(describePosition).join(' · ')}` : 'Solo existe en esta posición';
-  fretboard.show(played.position, alternatives, note.name, leadTracker.history.slice(0, -1));
+  fretboard.show(played.position, note.name);
   return `${note.name}${note.octave} → ${describePosition(played.position)}`;
 }
 
@@ -571,12 +556,6 @@ libraryTypeEl.append(
 renderLibrary();
 testChordSelect.addEventListener('change', () => {
   if (source === 'tone') void start('tone');
-});
-
-leadClearButton.addEventListener('click', () => {
-  leadTracker.reset();
-  leadKey = '';
-  showLead(null, null);
 });
 
 micButton.addEventListener('click', () => void (source === 'mic' ? stop() : start('mic')));

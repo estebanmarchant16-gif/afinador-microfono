@@ -136,23 +136,3 @@ export class LeadTracker {
     return this.lastPosition ? { midi, position: this.lastPosition } : null;
   }
 }
-
-/**
- * Tablatura en texto de una secuencia de notas: una línea por cuerda, de la
- * más aguda (arriba) a la más grave, como se escribe normalmente.
- *
- *   e|---0-----
- *   B|-------5-
- */
-export function toTab(instrument: FretboardInstrument, notes: readonly PlayedNote[], names: readonly string[]): string[] {
-  const lines: string[] = [];
-  for (let string = instrument.tuning.length - 1; string >= 0; string--) {
-    let line = `${names[string]}|-`;
-    for (const note of notes) {
-      const cell = note.position.string === string ? String(note.position.fret) : '';
-      line += cell.padEnd(2, '-') + '-';
-    }
-    lines.push(line);
-  }
-  return lines;
-}
