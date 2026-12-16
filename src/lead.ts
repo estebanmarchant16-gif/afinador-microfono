@@ -4,13 +4,9 @@
  *
  * El problema: en guitarra la misma altura existe en varias posiciones.
  * Un Mi4 es la 1.ª cuerda al aire, la 2.ª en el traste 5, la 3.ª en el 9 y
- * la 4.ª en el 14. El micrófono solo oye la altura, así que mostramos todas
- * las posiciones posibles y elegimos una como la más probable:
- *
- *  - Al empezar, la de traste más bajo (primera posición, la más común).
- *  - Después, la que obliga a mover menos la mano: al puntear, la mano se
- *    queda en una zona del mástil (unos 4 trastes) y los dedos alcanzan las
- *    notas sin desplazarse.
+ * la 4.ª en el 14. El micrófono solo oye la altura, así que la regla es
+ * simple y predecible: se marca la posición de traste más bajo dentro de la
+ * zona del mástil que elige quien toca (por defecto, trastes 0 a 5).
  */
 import type { FretboardInstrument } from './library/fretboard';
 
@@ -35,104 +31,35 @@ export function positionsFor(instrument: FretboardInstrument, midi: number): Fre
   return positions;
 }
 
-/**
- * Dónde está la mano: el traste del dedo índice (la mano cubre unos 4
- * trastes desde ahí) y la última cuerda tocada.
- */
-export interface HandState {
-  fret: number;
-  string: number;
+/** Zona del mástil donde estás tocando. */
+export type FretZone = 'low' | 'mid' | 'high';
+
+export const FRET_ZONES: Record<FretZone, { label: string; from: number; to: number }> = {
+  low: { label: 'Trastes 0–5', from: 0, to: 5 },
+  mid: { label: 'Trastes 5–9', from: 5, to: 9 },
+  high: { label: 'Trastes 9–12', from: 9, to: 12 },
+};
+
+/** Cuántos trastes queda una posición fuera de la zona (0 si está dentro). */
+function distanceToZone(fret: number, zone: FretZone): number {
+  const { from, to } = FRET_ZONES[zone];
+  return fret < from ? from - fret : fret > to ? fret - to : 0;
 }
 
-/** Cuántos trastes alcanza la mano sin moverse, desde el índice. */
-const HAND_SPAN = 3;
-
 /**
- * Costo de tocar una posición con la mano donde está: cuántos trastes
- * tendría que moverse, más un poco por saltar de cuerda. Las cuerdas al aire
- * no se pisan, pero en la parte alta del mástil casi no se usan.
+ * Posición para una nota dentro de la zona elegida. Si la nota existe varias
+ * veces en la zona, gana el traste más bajo (el más cercano a la cejuela).
+ * Si no existe en la zona, la posición más cercana a ella.
  */
-function movementCost(next: FretPosition, hand: HandState | null): number {
-  if (!hand) return next.fret;
-  const stringJump = 0.3 * Math.abs(next.string - hand.string);
-  if (next.fret === 0) return (hand.fret <= 4 ? 0.5 : 3.5) + stringJump;
-  const low = hand.fret;
-  const high = hand.fret + HAND_SPAN;
-  const outside = next.fret < low ? low - next.fret : next.fret > high ? next.fret - high : 0;
-  return outside + stringJump;
-}
-
-/** Posición más probable para una nota, según dónde está la mano (o null al empezar). */
 export function choosePosition(
   instrument: FretboardInstrument,
   midi: number,
-  hand: HandState | null,
+  zone: FretZone = 'low',
 ): FretPosition | null {
   const options = positionsFor(instrument, midi);
   if (options.length === 0) return null;
-  return options.reduce((best, p) => (movementCost(p, hand) < movementCost(best, hand) ? p : best));
-}
-
-export interface PlayedNote {
-  midi: number;
-  position: FretPosition;
-}
-
-/**
- * Sigue la secuencia de notas punteadas. Recibe la nota estable de cada
- * frame (o null) y agrega una nota al historial cuando empieza una nueva:
- * cambia la altura, o vuelve a sonar después de un silencio.
- */
-export class LeadTracker {
-  readonly history: PlayedNote[] = [];
-  private readonly instrument: FretboardInstrument;
-  private readonly maxHistory: number;
-  private current: number | null = null;
-  private lastPosition: FretPosition | null = null;
-
-  constructor(instrument: FretboardInstrument, maxHistory = 16) {
-    this.instrument = instrument;
-    this.maxHistory = maxHistory;
-  }
-
-  reset(): void {
-    this.history.length = 0;
-    this.current = null;
-    this.lastPosition = null;
-  }
-
-  /**
-   * La mano se estima con las últimas notas pisadas: el índice está en el
-   * traste más bajo de las últimas 3 (las cuerdas al aire no cuentan).
-   */
-  hand(): HandState | null {
-    const pressed = this.history.slice(-3).filter((n) => n.position.fret > 0);
-    const last = this.history.at(-1);
-    if (!last) return null;
-    const fret = pressed.length ? Math.min(...pressed.map((n) => n.position.fret)) : 1;
-    // Si la última nota quedó fuera del alcance, la mano se movió hasta ella.
-    const lastFret = last.position.fret;
-    const anchored = lastFret > fret + HAND_SPAN ? lastFret - HAND_SPAN : fret;
-    return { fret: anchored, string: last.position.string };
-  }
-
-  /** Devuelve la nota sonando ahora (con su posición) o null. */
-  push(midi: number | null): PlayedNote | null {
-    if (midi === null) {
-      this.current = null;
-      return null;
-    }
-    if (midi !== this.current) {
-      this.current = midi;
-      const position = choosePosition(this.instrument, midi, this.hand());
-      if (!position) {
-        this.lastPosition = null;
-        return null;
-      }
-      this.lastPosition = position;
-      this.history.push({ midi, position });
-      if (this.history.length > this.maxHistory) this.history.shift();
-    }
-    return this.lastPosition ? { midi, position: this.lastPosition } : null;
-  }
+  return options.reduce((best, p) => {
+    const d = distanceToZone(p.fret, zone) - distanceToZone(best.fret, zone);
+    return d < 0 || (d === 0 && p.fret < best.fret) ? p : best;
+  });
 }
