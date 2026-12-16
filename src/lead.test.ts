@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choosePosition, LeadTracker, positionsFor, stringNumber, toTab } from './lead';
+import { choosePosition, LeadTracker, positionsFor, stringNumber } from './lead';
 import { GUITAR } from './library/guitar';
 
 const E4 = 64;
@@ -82,19 +82,5 @@ describe('LeadTracker', () => {
     const t = new LeadTracker(GUITAR, 3);
     for (const midi of [60, 62, 64, 65]) t.push(midi);
     expect(t.history.map((n) => n.midi)).toEqual([62, 64, 65]);
-  });
-});
-
-describe('toTab', () => {
-  it('escribe la tablatura de arriba (1.ª cuerda) a abajo', () => {
-    const notes = [
-      { midi: 64, position: { string: 5, fret: 0 } },
-      { midi: 69, position: { string: 5, fret: 5 } },
-      { midi: 59, position: { string: 4, fret: 0 } },
-    ];
-    const tab = toTab(GUITAR, notes, ['E', 'A', 'D', 'G', 'B', 'e']);
-    expect(tab[0]).toBe('e|-0--5-----');
-    expect(tab[1]).toBe('B|-------0--');
-    expect(tab).toHaveLength(6);
   });
 });

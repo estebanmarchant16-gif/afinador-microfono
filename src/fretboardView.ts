@@ -2,11 +2,10 @@
  * Mástil simulado en SVG, horizontal y visto como en una tablatura: la
  * 1.ª cuerda (la más aguda) arriba, la cejuela a la izquierda.
  *
- * Muestra la nota que suena en todas sus posiciones posibles (puntos
- * tenues) y resalta la más probable. También deja un rastro de las últimas
- * notas para ver el recorrido del punteo.
+ * Muestra solo la nota que suena en este momento, en su posición más
+ * probable. Sin señal, el mástil queda vacío.
  */
-import type { FretPosition, PlayedNote } from './lead';
+import type { FretPosition } from './lead';
 import type { FretboardInstrument } from './library/fretboard';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -78,36 +77,19 @@ export class FretboardView {
     return TOP + (this.strings - 1 - string) * STRING_GAP;
   }
 
-  /**
-   * Dibuja la nota actual: `alternatives` en tenue, `chosen` resaltada, y el
-   * rastro de las notas anteriores cada vez más transparente.
-   */
-  show(chosen: FretPosition | null, alternatives: readonly FretPosition[], label: string, trail: readonly PlayedNote[]): void {
-    const nodes: SVGElement[] = [];
-    trail.forEach((note, i) => {
-      const age = trail.length - i;
-      nodes.push(
-        el('circle', {
-          cx: this.fretX(note.position.fret),
-          cy: this.stringY(note.position.string),
-          r: 7,
-          class: 'trail',
-          opacity: Math.max(0.12, 0.6 - age * 0.08).toFixed(2),
-        }),
-      );
-    });
-    for (const p of alternatives) {
-      if (chosen && p.string === chosen.string && p.fret === chosen.fret) continue;
-      nodes.push(el('circle', { cx: this.fretX(p.fret), cy: this.stringY(p.string), r: 9, class: 'alt' }));
+  /** Dibuja la nota que suena ahora, o limpia el mástil si es null. */
+  show(position: FretPosition | null, label: string): void {
+    if (!position) {
+      this.marks.replaceChildren();
+      return;
     }
-    if (chosen) {
-      const x = this.fretX(chosen.fret);
-      const y = this.stringY(chosen.string);
-      nodes.push(el('circle', { cx: x, cy: y, r: 12, class: 'chosen' }));
-      nodes.push(el('text', { x, y, class: 'chosen-label' }, label));
-      this.scrollTo(x);
-    }
-    this.marks.replaceChildren(...nodes);
+    const x = this.fretX(position.fret);
+    const y = this.stringY(position.string);
+    this.marks.replaceChildren(
+      el('circle', { cx: x, cy: y, r: 12, class: 'chosen' }),
+      el('text', { x, y, class: 'chosen-label' }, label),
+    );
+    this.scrollTo(x);
   }
 
   /** En pantallas angostas el mástil se desplaza para que la nota quede a la vista. */

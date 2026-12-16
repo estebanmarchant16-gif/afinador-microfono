@@ -745,7 +745,6 @@ button.small {
   font-weight: 600;
 }
 
-.lead-alternatives,
 .lead-cents,
 .lead-help {
   color: #9ca3af;
@@ -802,18 +801,6 @@ button.small {
   dominant-baseline: central;
 }
 
-.fretboard .alt {
-  fill: none;
-  stroke: #60a5fa;
-  stroke-width: 2;
-  stroke-dasharray: 3 3;
-  opacity: 0.8;
-}
-
-.fretboard .trail {
-  fill: #60a5fa;
-}
-
 .fretboard .chosen {
   fill: #60a5fa;
   stroke: #dbeafe;
@@ -826,32 +813,6 @@ button.small {
   font-weight: 700;
   text-anchor: middle;
   dominant-baseline: central;
-}
-
-.tab-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.tab-header h2 {
-  margin: 0;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #6b7280;
-}
-
-.tab {
-  margin: 0;
-  padding: 0.75rem 1rem;
-  overflow-x: auto;
-  border-radius: 0.75rem;
-  border: 1px solid #232a36;
-  background: #0f1319;
-  color: #e5e7eb;
-  font: 0.95rem/1.35 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  min-height: 9.5em;
 }
 
 @media (max-width: 480px) {
