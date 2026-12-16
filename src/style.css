@@ -789,6 +789,21 @@ button.small {
   stroke: #d6d3d1;
 }
 
+.fretboard .zone {
+  fill: rgba(96, 165, 250, 0.1);
+  stroke: rgba(96, 165, 250, 0.45);
+  stroke-dasharray: 4 3;
+}
+
+.lead-zone {
+  justify-content: center;
+}
+
+.lead-zone legend {
+  width: 100%;
+  text-align: center;
+}
+
 .fretboard .inlay {
   fill: #44403c;
 }
@@ -819,5 +834,11 @@ button.small {
   .segmented.mode label {
     padding: 0.5rem 0.65rem;
     font-size: 0.9rem;
+  }
+
+  .lead-zone label {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
   }
 }

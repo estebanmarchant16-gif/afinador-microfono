@@ -4,7 +4,7 @@ import { ALL_CHORDS, CHORD_TYPES, ChordVote, detectChord, makeChord, type Chord 
 import { describeMicError, startMicCapture, startTestMelody, startTestTone, type AudioCapture } from './audio';
 import { FretboardView } from './fretboardView';
 import { Gauge } from './gauge';
-import { LeadTracker, stringNumber } from './lead';
+import { choosePosition, FRET_ZONES, stringNumber, type FretZone } from './lead';
 import { GUITAR } from './library/guitar';
 import { DEFAULT_INSTRUMENT_ID, getInstrument, INSTRUMENTS, nearestString, type Instrument } from './instruments';
 import { formatCents, frequencyToNote, midiToFrequency, NOTE_NAMES } from './notes';
@@ -61,6 +61,7 @@ const leadNoteEl = $<HTMLSpanElement>('#lead-note');
 const leadOctaveEl = $<HTMLSpanElement>('#lead-octave');
 const leadPositionEl = $<HTMLParagraphElement>('#lead-position');
 const leadCentsEl = $<HTMLSpanElement>('#lead-cents');
+const leadZoneEl = $<HTMLFieldSetElement>('#lead-zone');
 
 
 const ctx = canvas.getContext('2d');
@@ -76,16 +77,18 @@ interface Settings {
   instrument: string;
   smoothing: SmoothingLevel;
   mode: Mode;
+  zone: FretZone;
 }
 
 function loadSettings(): Settings {
-  const fallback: Settings = { instrument: DEFAULT_INSTRUMENT_ID, smoothing: 'normal', mode: 'tuner' };
+  const fallback: Settings = { instrument: DEFAULT_INSTRUMENT_ID, smoothing: 'normal', mode: 'tuner', zone: 'low' };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Settings>;
     return {
       instrument: getInstrument(saved.instrument).id,
       smoothing: saved.smoothing && saved.smoothing in SMOOTHING_LEVELS ? saved.smoothing : fallback.smoothing,
       mode: saved.mode === 'chords' || saved.mode === 'lead' || saved.mode === 'library' ? saved.mode : 'tuner',
+      zone: saved.zone && saved.zone in FRET_ZONES ? saved.zone : fallback.zone,
     };
   } catch {
     return fallback;
@@ -302,10 +305,14 @@ function processChords(c: AudioCapture, time: Float32Array): string {
 /** Nombres de cuerda para el mástil (la 1.ª en minúscula, como se suele escribir). */
 const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
 const fretboard = new FretboardView($<HTMLElement>('#fretboard'), GUITAR, STRING_NAMES);
-const leadTracker = new LeadTracker(GUITAR, 16);
 /** Punteo: respuesta rápida. Poca mediana y ataque corto para no perder notas seguidas. */
 const leadStabilizer = new PitchStabilizer({ windowSize: 3, attackMs: 40, holdMs: 120, noteChangeCents: 60 });
 let leadKey = '';
+
+function showZone(): void {
+  const { from, to } = FRET_ZONES[settings.zone];
+  fretboard.setZone(from, to);
+}
 
 function ordinal(n: number): string {
   return `${n}.ª`;
@@ -317,7 +324,8 @@ function describePosition(p: { string: number; fret: number }): string {
 }
 
 function showLead(midi: number | null, cents: number | null): string {
-  const played = leadTracker.push(midi);
+  const position = midi === null ? null : choosePosition(GUITAR, midi, settings.zone);
+  const played = midi !== null && position ? { midi, position } : null;
   const key = played ? `${played.midi}:${played.position.string}:${played.position.fret}` : capture ? 'listening' : 'idle';
   if (cents !== null) leadCentsEl.textContent = formatCents(cents);
   if (key === leadKey) return played ? `${leadNoteEl.textContent}${leadOctaveEl.textContent} ${leadPositionEl.textContent}` : 'sin nota';
@@ -496,6 +504,23 @@ for (const [level, { label }] of Object.entries(SMOOTHING_LEVELS) as Array<[Smoo
   wrapper.append(input, label);
   smoothingEl.append(wrapper);
 }
+
+for (const [zone, { label }] of Object.entries(FRET_ZONES) as Array<[FretZone, { label: string }]>) {
+  const wrapper = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'lead-zone';
+  input.value = zone;
+  input.checked = zone === settings.zone;
+  input.addEventListener('change', () => {
+    settings.zone = zone;
+    saveSettings();
+    showZone();
+  });
+  wrapper.append(input, label);
+  leadZoneEl.append(wrapper);
+}
+showZone();
 
 for (const input of modeEl.querySelectorAll<HTMLInputElement>('input[name=mode]')) {
   input.checked = input.value === settings.mode;

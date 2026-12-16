@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choosePosition, LeadTracker, positionsFor, stringNumber } from './lead';
+import { choosePosition, positionsFor, stringNumber } from './lead';
 import { GUITAR } from './library/guitar';
 
 const E4 = 64;
@@ -31,56 +31,39 @@ describe('positionsFor', () => {
 });
 
 describe('choosePosition', () => {
-  it('al empezar elige el traste más bajo: La4 es 1.ª cuerda, traste 5', () => {
-    expect(choosePosition(GUITAR, A4, null)).toEqual({ string: 5, fret: 5 });
+  const B2 = 47;
+
+  it('por defecto elige el traste más bajo: Si2 es 5.ª cuerda traste 2, no 6.ª traste 7', () => {
+    expect(choosePosition(GUITAR, B2)).toEqual({ string: 1, fret: 2 });
   });
 
-  it('sigue a la mano: con el índice en el traste 9, Mi4 va en la 3.ª cuerda traste 9', () => {
-    expect(choosePosition(GUITAR, E4, { string: 3, fret: 9 })).toEqual({ string: 3, fret: 9 });
+  it('La4 es 1.ª cuerda, traste 5', () => {
+    expect(choosePosition(GUITAR, A4)).toEqual({ string: 5, fret: 5 });
   });
 
-  it('con la mano en primera posición, Mi4 va al aire', () => {
-    expect(choosePosition(GUITAR, E4, { string: 4, fret: 1 })).toEqual({ string: 5, fret: 0 });
+  it('con la cuerda al aire disponible en la zona baja, gana la cuerda al aire', () => {
+    expect(choosePosition(GUITAR, E4, 'low')).toEqual({ string: 5, fret: 0 });
   });
 
-  it('con la mano en el traste 5, Mi4 va en la 2.ª cuerda y no al aire', () => {
-    expect(choosePosition(GUITAR, E4, { string: 3, fret: 5 })).toEqual({ string: 4, fret: 5 });
-  });
-});
-
-describe('LeadTracker', () => {
-  it('agrega una nota al cambiar de altura y no la repite mientras suena', () => {
-    const t = new LeadTracker(GUITAR);
-    t.push(A4);
-    t.push(A4);
-    t.push(72);
-    expect(t.history.map((n) => n.midi)).toEqual([A4, 72]);
+  it('en la zona 5–9, Si2 va en la 6.ª cuerda traste 7', () => {
+    expect(choosePosition(GUITAR, B2, 'mid')).toEqual({ string: 0, fret: 7 });
   });
 
-  it('la misma nota tras un silencio cuenta de nuevo', () => {
-    const t = new LeadTracker(GUITAR);
-    t.push(A4);
-    t.push(null);
-    t.push(A4);
-    expect(t.history).toHaveLength(2);
+  it('en la zona 5–9 con dos opciones, gana el traste más bajo: Mi4 en la 2.ª traste 5', () => {
+    expect(choosePosition(GUITAR, E4, 'mid')).toEqual({ string: 4, fret: 5 });
   });
 
-  it('la pentatónica de La menor en el traste 5 se queda en la caja', () => {
-    // Empieza en el La de la 6.ª cuerda, traste 5, y sube: La Do Re Mi Sol La Do Re Mi Sol La Do.
-    const t = new LeadTracker(GUITAR);
+  it('en la zona 9–12, Mi4 va en la 3.ª cuerda traste 9', () => {
+    expect(choosePosition(GUITAR, E4, 'high')).toEqual({ string: 3, fret: 9 });
+  });
+
+  it('si la nota no existe en la zona, usa la más cercana: Mi2 solo existe al aire', () => {
+    expect(choosePosition(GUITAR, 40, 'high')).toEqual({ string: 0, fret: 0 });
+  });
+
+  it('la pentatónica de La menor en la zona 5–9 sale en la caja 1', () => {
     const scale = [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72];
-    t.push(45);
-    t.history[0]!.position = { string: 0, fret: 5 }; // el guitarrista eligió la 6.ª cuerda
-    t.push(null);
-    for (const midi of scale.slice(1)) t.push(midi), t.push(null);
-    const tab = t.history.map((n) => `${n.position.string}:${n.position.fret}`);
-    // Caja 1 de la pentatónica: trastes 5 y 7/8 en cada cuerda.
+    const tab = scale.map((m) => choosePosition(GUITAR, m, 'mid')).map((p) => `${p!.string}:${p!.fret}`);
     expect(tab).toEqual(['0:5', '0:8', '1:5', '1:7', '2:5', '2:7', '3:5', '3:7', '4:5', '4:8', '5:5', '5:8']);
-  });
-
-  it('recorta el historial', () => {
-    const t = new LeadTracker(GUITAR, 3);
-    for (const midi of [60, 62, 64, 65]) t.push(midi);
-    expect(t.history.map((n) => n.midi)).toEqual([62, 64, 65]);
   });
 });

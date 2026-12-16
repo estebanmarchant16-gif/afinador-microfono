@@ -10,7 +10,7 @@ Afinador cromático de instrumentos, **detector de acordes**, **reconocimiento d
 | --- | --- |
 | ![Afinador en modo guitarra indicando La2 a -32 cents](docs/captura.png) | ![Detector de acordes reconociendo La menor](docs/acordes.png) |
 | **Punteo** | **Biblioteca** |
-| ![Punteo: La4 en la 1.ª cuerda, traste 5, marcado en el mástil](docs/punteo.png) | ![Biblioteca mostrando Fa mayor con dos digitaciones](docs/biblioteca.png) |
+| ![Punteo: Si2 en la 6.ª cuerda, traste 7, con la zona de trastes 5–9 elegida](docs/punteo.png) | ![Biblioteca mostrando Fa mayor con dos digitaciones](docs/biblioteca.png) |
 
 ## Cómo correrlo
 
@@ -25,7 +25,7 @@ Abre la URL que muestra Vite (normalmente `http://localhost:5173`), presiona **A
 
 En el modo **Acordes**, rasguea un acorde y verás su nombre (p. ej. **Lam**, *La menor (Am)*), un gráfico con la energía de cada una de las 12 notas, la nota del bajo y qué tan bien coincide. Debajo aparecen los **diagramas** para tocarlo. Con **Acorde de prueba** puedes escuchar y probar los 96 acordes de la biblioteca sin instrumento.
 
-En **Punteo**, toca notas sueltas: verás la nota que suena en ese momento y en qué **cuerda y traste** se toca más probablemente, marcada sobre un **mástil simulado**. Solo se muestra la nota actual. **Riff de prueba** toca la pentatónica de La menor para verlo sin guitarra.
+En **Punteo**, toca notas sueltas: verás la nota que suena en ese momento y en qué **cuerda y traste** se toca, marcada sobre un **mástil simulado**. Elige la **zona** donde estás tocando (trastes 0–5, 5–9 o 9–12) y se marca la posición más baja dentro de ella. **Riff de prueba** toca la pentatónica de La menor para verlo sin guitarra.
 
 En **Biblioteca** eliges nota y tipo y ves todas las digitaciones de guitarra de ese acorde (abiertas y con cejilla), con los dedos, y puedes escucharlas con **▶ Escuchar**.
 
@@ -140,19 +140,17 @@ AnalyserNode (FFT de 16384 muestras) ─▶ picos ─▶ cromagrama (12 notas) �
 
 ### Reconocimiento de punteo
 
-El micrófono solo oye la **altura** de la nota, y en guitarra la misma altura existe en varios lugares: un Mi4 es la 1.ª cuerda al aire, la 2.ª en el traste 5, la 3.ª en el 9 y la 4.ª en el 14. Por eso este modo (`src/lead.ts`) no adivina a ciegas:
+El micrófono solo oye la **altura** de la nota, y en guitarra la misma altura existe en varios lugares: un Si2 es la 5.ª cuerda en el traste 2 y también la 6.ª en el traste 7, y suenan igual. Por eso este modo (`src/lead.ts`) usa una regla simple y predecible:
 
 1. La altura se detecta con la misma autocorrelación del afinador, con un estabilizador más rápido (mediana de 3 lecturas, 40 ms de ataque) para no perder notas seguidas.
 2. `positionsFor()` calcula **todas** las posiciones de esa nota a partir de la afinación.
-3. `choosePosition()` elige la **más probable** con un modelo simple de la mano:
-   - Al empezar, la de traste más bajo.
-   - Después, la mano se estima en el traste más bajo de las últimas 3 notas pisadas y cubre 4 trastes. Gana la posición que obliga a moverla menos, con un costo extra por saltar de cuerda.
-   - Las cuerdas al aire son baratas en primera posición y caras en la parte alta del mástil.
-4. `LeadTracker` registra cada nota nueva (cuando cambia la altura o vuelve a sonar después de un silencio) para que el modelo de la mano sepa dónde estaba la mano en la nota anterior.
+3. `choosePosition()` se queda con las que caen en la **zona** elegida (trastes 0–5, 5–9 o 9–12) y entre ellas marca la de **traste más bajo**, la más cercana a la cejuela. Si la nota no existe en esa zona, usa la posición más cercana a ella.
 
-El mástil (`src/fretboardView.ts`) se dibuja en SVG con la 1.ª cuerda arriba y marcas en los trastes 3, 5, 7, 9, 12 y 15. Solo marca la nota que suena ahora. En celulares se desplaza solo hasta la nota.
+Por defecto la zona es 0–5. Si estás tocando más arriba, eliges la zona con los botones bajo el mástil y queda guardada en el navegador.
 
-Un test verifica que, empezando en el traste 5, la pentatónica de La menor sale exactamente en la **caja 1** que usa cualquier guitarrista. **Límite honesto:** es una estimación. Si tocas la misma nota en otra cuerda a propósito, el micrófono no puede saberlo. La pantalla muestra solo la posición más probable para que se lea de un vistazo.
+El mástil (`src/fretboardView.ts`) se dibuja en SVG con la 1.ª cuerda arriba y marcas en los trastes 3, 5, 7, 9, 12 y 15. Sombrea la zona elegida y marca solo la nota que suena ahora. En celulares se desplaza solo hasta la nota.
+
+Un test verifica que, con la zona 5–9, la pentatónica de La menor sale exactamente en la **caja 1** que usa cualquier guitarrista. **Límite honesto:** el micrófono no puede distinguir dos posiciones que suenan igual. Si tocas una nota fuera de la zona elegida, el mástil la marcará dentro de la zona.
 
 ### Biblioteca de acordes
 
@@ -198,7 +196,7 @@ src/
 ├── chroma.ts    # picos del espectro, cromagrama y bajo
 ├── chords.ts    # plantillas de acordes, puntuación y votación
 ├── chords.test.ts
-├── lead.ts      # posiciones en el mástil, modelo de la mano
+├── lead.ts      # posiciones en el mástil y zonas
 ├── lead.test.ts
 ├── fretboardView.ts # mástil simulado en SVG
 ├── library/     # biblioteca: modelo de mástil, guitarra, diagramas SVG, rasgueo

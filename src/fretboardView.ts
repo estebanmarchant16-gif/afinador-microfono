@@ -25,6 +25,9 @@ function el<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string,
 
 export class FretboardView {
   private readonly marks: SVGGElement;
+  private readonly zone: SVGRectElement;
+  private readonly boardTop: number;
+  private readonly boardHeight: number;
   private readonly strings: number;
   private readonly container: HTMLElement;
   private readonly width: number;
@@ -39,6 +42,10 @@ export class FretboardView {
 
     const svg = el('svg', { viewBox: `0 0 ${width} ${height}`, class: 'fretboard', role: 'img', 'aria-label': 'Mástil de guitarra' });
     svg.append(el('rect', { x: NUT_X, y: TOP - 8, width: instrument.frets * FRET_W, height: bottom - TOP + 16, class: 'board' }));
+    this.boardTop = TOP - 12;
+    this.boardHeight = bottom - TOP + 24;
+    this.zone = el('rect', { x: 0, y: this.boardTop, width: 0, height: this.boardHeight, rx: 6, class: 'zone' });
+    svg.append(this.zone);
 
     for (const f of INLAYS.filter((f) => f <= instrument.frets)) {
       svg.append(el('circle', { cx: this.fretX(f), cy: (TOP + bottom) / 2, r: 6, class: 'inlay' }));
@@ -75,6 +82,15 @@ export class FretboardView {
   /** La cuerda 0 (la más grave) va abajo. */
   private stringY(string: number): number {
     return TOP + (this.strings - 1 - string) * STRING_GAP;
+  }
+
+  /** Sombrea la zona del mástil donde se buscan las notas (trastes from a to, 0 = al aire). */
+  setZone(from: number, to: number): void {
+    const x1 = from === 0 ? NUT_X - 34 : NUT_X + (from - 1) * FRET_W;
+    const x2 = NUT_X + to * FRET_W;
+    this.zone.setAttribute('x', String(x1));
+    this.zone.setAttribute('width', String(x2 - x1));
+    this.scrollTo((x1 + x2) / 2);
   }
 
   /** Dibuja la nota que suena ahora, o limpia el mástil si es null. */
