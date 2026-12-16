@@ -1,8 +1,11 @@
 import './style.css';
 import { analyzeSpectrum, dbToMagnitude, type SpectrumAnalysis } from './chroma';
 import { ALL_CHORDS, CHORD_TYPES, ChordVote, detectChord, makeChord, type Chord } from './chords';
-import { describeMicError, startMicCapture, startTestTone, type AudioCapture } from './audio';
+import { describeMicError, startMicCapture, startTestMelody, startTestTone, type AudioCapture } from './audio';
+import { FretboardView } from './fretboardView';
 import { Gauge } from './gauge';
+import { LeadTracker, positionsFor, stringNumber, toTab } from './lead';
+import { GUITAR } from './library/guitar';
 import { DEFAULT_INSTRUMENT_ID, getInstrument, INSTRUMENTS, nearestString, type Instrument } from './instruments';
 import { formatCents, frequencyToNote, midiToFrequency, NOTE_NAMES } from './notes';
 import { createChordDiagram, DEFAULT_LIBRARY, shapeNotes, type ChordShape } from './library';
@@ -53,6 +56,14 @@ const libraryNameEl = $<HTMLSpanElement>('#library-name');
 const libraryFullEl = $<HTMLSpanElement>('#library-full');
 const libraryNotesEl = $<HTMLSpanElement>('#library-notes');
 const libraryShapesEl = $<HTMLElement>('#library-shapes');
+const leadEl = $<HTMLElement>('#lead');
+const leadNoteEl = $<HTMLSpanElement>('#lead-note');
+const leadOctaveEl = $<HTMLSpanElement>('#lead-octave');
+const leadPositionEl = $<HTMLParagraphElement>('#lead-position');
+const leadAltEl = $<HTMLParagraphElement>('#lead-alternatives');
+const leadCentsEl = $<HTMLSpanElement>('#lead-cents');
+const leadTabEl = $<HTMLPreElement>('#lead-tab');
+const leadClearButton = $<HTMLButtonElement>('#lead-clear');
 
 const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
@@ -61,7 +72,7 @@ if (!ctx) throw new Error('El navegador no soporta Canvas 2D');
 
 const STORAGE_KEY = 'afinador:ajustes';
 
-type Mode = 'tuner' | 'chords' | 'library';
+type Mode = 'tuner' | 'chords' | 'lead' | 'library';
 
 interface Settings {
   instrument: string;
@@ -76,7 +87,7 @@ function loadSettings(): Settings {
     return {
       instrument: getInstrument(saved.instrument).id,
       smoothing: saved.smoothing && saved.smoothing in SMOOTHING_LEVELS ? saved.smoothing : fallback.smoothing,
-      mode: saved.mode === 'chords' || saved.mode === 'library' ? saved.mode : 'tuner',
+      mode: saved.mode === 'chords' || saved.mode === 'lead' || saved.mode === 'library' ? saved.mode : 'tuner',
     };
   } catch {
     return fallback;
@@ -99,7 +110,9 @@ const CHORD_FFT_SIZE = 16384;
 const CHORD_RMS_GATE = 0.01;
 
 function fftSizeFor(mode: Mode): number {
-  return mode === 'chords' ? CHORD_FFT_SIZE : instrument.fftSize;
+  if (mode === 'chords') return CHORD_FFT_SIZE;
+  if (mode === 'lead') return 2048;
+  return instrument.fftSize;
 }
 
 function saveSettings(): void {
@@ -137,7 +150,9 @@ function describeCapture(): string {
       ? 'Escuchando micrófono'
       : settings.mode === 'chords'
         ? `Acorde de prueba: ${testChordSelect.value}`
-        : `Tono de prueba de ${toneInput.valueAsNumber} Hz`;
+        : settings.mode === 'lead'
+          ? 'Riff de prueba: pentatónica de La menor'
+          : `Tono de prueba de ${toneInput.valueAsNumber} Hz`;
   return `${label} · ${capture.context.sampleRate} Hz · buffer de ${samples.length} muestras`;
 }
 
@@ -284,6 +299,70 @@ function processChords(c: AudioCapture, time: Float32Array): string {
   return showChord(chord, analysis, match && chord && match.chord.name === chord.name ? match.score : null);
 }
 
+// ---------- Modo punteo ----------
+
+/** Nombres de cuerda para el mástil y la tablatura (la 1.ª en minúscula, como en las tablaturas). */
+const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
+const fretboard = new FretboardView($<HTMLElement>('#fretboard'), GUITAR, STRING_NAMES);
+const leadTracker = new LeadTracker(GUITAR, 16);
+/** Punteo: respuesta rápida. Poca mediana y ataque corto para no perder notas seguidas. */
+const leadStabilizer = new PitchStabilizer({ windowSize: 3, attackMs: 40, holdMs: 120, noteChangeCents: 60 });
+let leadKey = '';
+let leadTabKey = '';
+
+function ordinal(n: number): string {
+  return `${n}.ª`;
+}
+
+function describePosition(p: { string: number; fret: number }): string {
+  const where = p.fret === 0 ? 'al aire' : `traste ${p.fret}`;
+  return `${ordinal(stringNumber(GUITAR, p.string))} cuerda, ${where}`;
+}
+
+function renderTab(): void {
+  const key = leadTracker.history.map((n) => `${n.position.string}:${n.position.fret}`).join(',');
+  if (key === leadTabKey) return;
+  leadTabKey = key;
+  leadTabEl.textContent = toTab(GUITAR, leadTracker.history, STRING_NAMES).join('\n');
+}
+
+function showLead(midi: number | null, cents: number | null): string {
+  const played = leadTracker.push(midi);
+  const key = played ? `${played.midi}:${played.position.string}:${played.position.fret}` : 'none';
+  if (cents !== null) leadCentsEl.textContent = formatCents(cents);
+  renderTab();
+  if (key === leadKey) return played ? `${leadNoteEl.textContent}${leadOctaveEl.textContent} ${leadPositionEl.textContent}` : 'sin nota';
+  leadKey = key;
+
+  leadEl.dataset.state = played ? 'found' : capture ? 'listening' : 'idle';
+  if (!played) {
+    leadNoteEl.textContent = '—';
+    leadOctaveEl.textContent = '';
+    leadPositionEl.textContent = capture ? 'Escuchando…' : 'Puntea una nota';
+    leadAltEl.textContent = '';
+    leadCentsEl.textContent = '—';
+    fretboard.show(null, [], '', leadTracker.history);
+    return 'sin nota';
+  }
+
+  const note = frequencyToNote(midiToFrequency(played.midi))!;
+  const alternatives = positionsFor(GUITAR, played.midi);
+  const others = alternatives.filter((p) => p.string !== played.position.string);
+  leadNoteEl.textContent = note.name;
+  leadOctaveEl.textContent = String(note.octave);
+  leadPositionEl.textContent = describePosition(played.position);
+  leadAltEl.textContent = others.length ? `También en: ${others.map(describePosition).join(' · ')}` : 'Solo existe en esta posición';
+  fretboard.show(played.position, alternatives, note.name, leadTracker.history.slice(0, -1));
+  return `${note.name}${note.octave} → ${describePosition(played.position)}`;
+}
+
+function processLead(c: AudioCapture, time: Float32Array, now: number): string {
+  const pitch = detectPitch(time, c.context.sampleRate, { minFrequency: 75, maxFrequency: 1400 });
+  const reading = leadStabilizer.push(pitch?.frequency ?? null, now);
+  const note = reading ? frequencyToNote(reading.frequency) : null;
+  return showLead(note?.midi ?? null, note?.cents ?? null);
+}
+
 function processTuner(c: AudioCapture, time: Float32Array, now: number): string {
   const pitch = detectPitch(time, c.context.sampleRate, {
     minFrequency: instrument.minFrequency,
@@ -299,7 +378,12 @@ function render(now: number): void {
 
   if (capture && samples) {
     capture.read(samples);
-    const summary = settings.mode === 'chords' ? processChords(capture, samples) : processTuner(capture, samples, now);
+    const summary =
+      settings.mode === 'chords'
+        ? processChords(capture, samples)
+        : settings.mode === 'lead'
+          ? processLead(capture, samples, now)
+          : processTuner(capture, samples, now);
 
     if (now - lastLog >= LOG_INTERVAL) {
       lastLog = now;
@@ -315,7 +399,8 @@ function render(now: number): void {
 
 function updateButtons(): void {
   micButton.textContent = source === 'mic' ? 'Detener micrófono' : 'Activar micrófono';
-  toneButton.textContent = source === 'tone' ? 'Detener tono' : 'Tono de prueba';
+  const idle = settings.mode === 'chords' ? 'Acorde de prueba' : settings.mode === 'lead' ? 'Riff de prueba' : 'Tono de prueba';
+  toneButton.textContent = source === 'tone' ? 'Detener prueba' : idle;
 }
 
 async function stop(): Promise<void> {
@@ -325,8 +410,10 @@ async function stop(): Promise<void> {
   samples = null;
   stabilizer.reset();
   chordVote.reset();
+  leadStabilizer.reset();
   showReading(null, false);
   showChord(null, null, null);
+  showLead(null, null);
   updateButtons();
   setStatus('Detenido');
   await current?.stop();
@@ -339,6 +426,10 @@ async function start(next: Source): Promise<void> {
     if (next === 'mic') {
       setStatus('Pidiendo permiso de micrófono…');
       capture = await startMicCapture(fftSizeFor(settings.mode));
+    } else if (settings.mode === 'lead') {
+      // Pentatónica de La menor, caja 1 (traste 5), subiendo y bajando.
+      const riff = [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 69, 67, 64, 62, 60, 57, 55, 52, 50, 48];
+      capture = await startTestMelody(riff.map((m) => midiToFrequency(m)), 0.45, 2048);
     } else if (settings.mode === 'chords') {
       const shape = library.shapes.get(testChordSelect.value)?.[0] ?? library.shapes.get('Do')![0]!;
       const notes = shapeNotes(library.instrument, shape);
@@ -386,8 +477,11 @@ function setMode(mode: Mode): void {
   appEl.dataset.mode = mode;
   stabilizer.reset();
   chordVote.reset();
+  leadStabilizer.reset();
   showReading(null, false);
   showChord(null, null, null);
+  showLead(null, null);
+  updateButtons();
   // Un tono de prueba no sirve en el otro modo, y la biblioteca no usa el micrófono.
   if (source === 'tone' || mode === 'library') void stop();
   else resizeBuffers();
@@ -479,6 +573,12 @@ testChordSelect.addEventListener('change', () => {
   if (source === 'tone') void start('tone');
 });
 
+leadClearButton.addEventListener('click', () => {
+  leadTracker.reset();
+  leadKey = '';
+  showLead(null, null);
+});
+
 micButton.addEventListener('click', () => void (source === 'mic' ? stop() : start('mic')));
 toneButton.addEventListener('click', () => void (source === 'tone' ? stop() : start('tone')));
 
@@ -489,6 +589,8 @@ toneInput.addEventListener('change', () => {
 
 renderStrings();
 showChord(null, null, null);
+showLead(null, null);
+updateButtons();
 setStatus('Detenido');
 requestAnimationFrame(render);
 window.addEventListener('pagehide', () => void capture?.stop());

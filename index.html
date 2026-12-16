@@ -10,12 +10,13 @@
     <main id="app" class="app" data-mode="tuner">
       <header>
         <h1>Afinador por micrófono</h1>
-        <p class="subtitle">Afinador cromático, detector de acordes y biblioteca de acordes en el navegador</p>
+        <p class="subtitle">Afinador, detector de acordes, reconocimiento de punteo y biblioteca de acordes en el navegador</p>
       </header>
 
       <fieldset id="mode" class="segmented mode" aria-label="Modo">
         <label><input type="radio" name="mode" value="tuner" checked />Afinador</label>
         <label><input type="radio" name="mode" value="chords" />Acordes</label>
+        <label><input type="radio" name="mode" value="lead" />Punteo</label>
         <label><input type="radio" name="mode" value="library" />Biblioteca</label>
       </fieldset>
 
@@ -35,6 +36,24 @@
         <ol id="chroma" class="chroma" aria-label="Energía por nota"></ol>
         <p class="chord-meta">Bajo: <span id="chord-bass">—</span> · Coincidencia: <span id="chord-score">—</span></p>
         <div id="chord-shapes" class="shapes" aria-label="Cómo tocarlo"></div>
+      </section>
+
+      <section id="lead" class="lead-view lead-only" data-state="idle" aria-live="polite">
+        <div class="lead-now">
+          <p class="lead-note"><span id="lead-note">—</span><span id="lead-octave" class="lead-octave"></span></p>
+          <div class="lead-info">
+            <p id="lead-position" class="lead-position">Puntea una nota</p>
+            <p id="lead-alternatives" class="lead-alternatives"></p>
+            <p class="lead-cents"><span id="lead-cents">—</span> cents</p>
+          </div>
+        </div>
+        <div id="fretboard" class="fretboard-wrap"></div>
+        <div class="tab-header">
+          <h2>Tablatura</h2>
+          <button id="lead-clear" type="button" class="secondary small">Borrar</button>
+        </div>
+        <pre id="lead-tab" class="tab" aria-label="Tablatura de las últimas notas"></pre>
+        <p class="lead-help">Cada nota existe en varios lugares del mástil: los puntos tenues son las otras posiciones posibles. Se elige la que obliga a mover menos la mano.</p>
       </section>
 
       <section id="library" class="library library-only" aria-label="Biblioteca de acordes">
